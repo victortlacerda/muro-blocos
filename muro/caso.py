@@ -35,12 +35,6 @@ CAMPOS = [
     ("Es", "Material", "Módulo do aço Es", "GPa", "Módulo de elasticidade do aço.", True),
     ("q", "Surcharge", "Sobrecarga q (Surcharge)", "kPa", "Uniforme, em todo o terreno atrás do muro.", True),
     ("zw", "Water", "Nível d'água atrás do muro zw", "m", "Profundidade a partir do topo do muro. Vazio: sem água.", False),
-    ("omega", "Terrain", "Inclinação do talude ω", "°", "Inclinação do primeiro talude atrás do muro.", False),
-    ("h_omega", "Terrain", "Altura do talude h", "m", "Altura que o talude sobe ou desce.", False),
-    ("terreno_a", "Terrain", "Trecho horizontal antes do talude a", "m", "Medido a partir da face de trás do muro.", False),
-    ("berma_b", "Terrain", "Largura da berma b", "m", "Patamar entre os dois taludes.", False),
-    ("omega2", "Terrain", "Inclinação do segundo talude ω2", "°", "Talude depois da berma.", False),
-    ("h_omega2", "Terrain", "Altura do segundo talude h2", "m", "Altura depois da berma.", False),
     ("psi", "Foundation", "Ângulo de atrito base-solo ψ (Angle of friction base-soil)", "°", "Atrito entre a sapata e o solo de fundação.", True),
     ("a", "Foundation", "Adesão base-solo a (Cohesion base-soil)", "kPa", "Coesão no contato da base com o solo.", True),
     ("D", "Front face resistance", "Altura de solo na frente D (Soil thickness)", "m", "Medida da base da sapata até o terreno na frente. Só entra se a resistência na frente for considerada.", False),
@@ -60,6 +54,7 @@ CAMPOS = [
     ("s_s", "Dimensioning", "Espaçamento das barras da sapata", "m", "Igual na ponta e no talão.", True),
     ("c_s", "Dimensioning", "Cobrimento da sapata", "m", "Da face do concreto até a face da barra.", True),
 ]
+CAMPOS += [(k, "Terrain", rot, un, exp, False) for k, rot, un, exp in T.CAMPOS]
 CAMADA = [("nome", "Camada", ""), ("espessura", "Espessura", "m"), ("gamma", "γ (Unit weight)", "kN/m³"),
           ("gamma_sat", "γsat (Saturated unit weight)", "kN/m³"), ("phi", "φ' (Angle of internal friction)", "°"),
           ("c", "c' (Cohesion of soil)", "kPa"), ("E", "E", "MPa"), ("nu", "ν (Poisson's ratio)", "–")]
@@ -68,11 +63,11 @@ FORMAS = {"simples": "parede de uma largura, sem dente", "dente": "parede de uma
 # campos que só valem para algumas escolhas: campo -> (opção, valores)
 QUANDO = {**{k: ("forma", ["dois", "dois_dente"]) for k in ("t2", "n2")},
           **{k: ("forma", ["dente", "dois_dente"]) for k in ("x1", "x2", "x3")},
-          **{k: ("terreno_tipo", T.usa(k)) for k in ("omega", "h_omega", "terreno_a", "berma_b", "omega2", "h_omega2")},
-          "terreno_pts": ("terreno_tipo", [T.POLIGONAL]), "D": ("frente", ["repouso", "passivo"])}
+          **{k: ("terreno_tipo", T.usa(k)) for k in ("ter_d", "ter_s", "ter_x1", "ter_x2", "ter_x3", "ter_x4", "ter_z1", "ter_z2")},
+          "terreno_pts": ("terreno_tipo", [T.PONTOS]), "D": ("frente", ["repouso", "passivo"])}
 OPCOES = {
     "forma": ("Geometry", "Forma do muro", FORMAS),
-    "terreno_tipo": ("Terrain", "Terreno atrás do muro", {t: d for t, (_, d) in T.TIPOS.items()}),
+    "terreno_tipo": ("Terrain", "Terreno atrás do muro", {t: d for t, (d, _) in T.TIPOS.items()}),
     "empuxo": ("Stage settings", "Empuxo sobre o muro (Pressure acting on the wall)",
                {"ativo": "ativo: o muro pode se deslocar (active pressure)",
                 "repouso": "em repouso: o muro não se desloca (pressure at rest)"}),
@@ -98,12 +93,12 @@ def _n(d, k, onde, obrig=True):
 
 def normalizar(d):
     c = {"nome": str(d.get("nome") or "Muro de blocos")}
-    d = {"forma": "simples", "terreno_tipo": T.HORIZONTAL, **d}
+    d = {"forma": "simples", "terreno_tipo": T.PLANO, **d}
     for k, (_, rot, ops) in OPCOES.items():
         if d.get(k) not in ops:
             raise ErroCaso(f"{rot}: escolha uma opção")
         c[k] = d[k]
-    nulos = {"q", "a", "h", "bp", "bt", "zw", "psi", "x3", "terreno_a", "berma_b"}
+    nulos = {"q", "a", "h", "bp", "bt", "zw", "psi", "x3", "ter_h", "ter_x1", "ter_x3"}
     for k, _, rot, _, _, obrig in CAMPOS:
         if k in QUANDO:
             op, vals = QUANDO[k]
@@ -120,11 +115,6 @@ def normalizar(d):
     if c["R"] is not None and c["FS_base"] is None:
         raise ErroCaso("FS mínimo da capacidade de carga: falta preencher (R foi informada)")
     c["terreno_pts"] = str(d.get("terreno_pts") or "")
-    er = T.erros(c)
-    if er:
-        raise ErroCaso(er[0][0].upper() + er[0][1:])
-    if any(c[k] and c[k] >= 85 for k in ("omega", "omega2")):
-        raise ErroCaso("Terreno: a inclinação do talude tem de ser menor que 85°")
     c["Hb"] = round(c["n_fiadas"] * c["h_bloco"], 6)
     c["Hp"] = round(c["Hb"] + c["h"], 6)           # altura da parede até a sapata
     c["H"] = round(c["Hp"] + c["hs"], 6)
@@ -136,8 +126,13 @@ def normalizar(d):
         raise ErroCaso("Dente: x1 tem de ser maior que a altura da sapata, e x2 + x3 têm de caber na base")
     c["dente"] = round(c["x1"] - c["hs"], 6) if c["x1"] else 0.0
     # terreno: poligonal a partir da face de trás do topo do muro, y para cima
-    c["terreno"] = [(0.0, 0.0)] + [tuple(q) for q in T.perfil(c, 0.0, 60 * c["H"])]
-    c["plano"] = c["terreno_tipo"] == T.HORIZONTAL
+    try:
+        c["terreno"] = T.perfil(c, 60 * c["H"])
+    except ValueError as e:
+        raise ErroCaso(str(e)) from None
+    if -c["terreno"][0][1] >= c["Hb"]:
+        raise ErroCaso("Terreno: h tem de ser menor que a altura da parede")
+    c["plano"] = c["terreno_tipo"] == T.PLANO and not c["ter_h"]
     c["d_v"] = c["t"] - c["c_v"] - c["phi_v"] / 2000
     c["d_s"] = c["hs"] - c["c_s"] - c["phi_s"] / 2000
     if c["d_v"] <= 0 or c["d_s"] <= 0:

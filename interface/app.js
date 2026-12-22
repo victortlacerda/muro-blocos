@@ -54,7 +54,7 @@ function montar() {
   }
   for (const [k, q, rot, un, exp, ob] of def.campos) (g[q] ??= []).push(
     `<div class="campo"><label for="${k}">${esc(rot)}</label><input id="${k}" inputmode="decimal"> ${esc(un)}<small>${esc(exp)}${ob || k in def.quando ? "" : " (opcional)"}</small></div>`);
-  g.Terrain.push('<div class="campo figura"><label for="terreno_pts">Pontos do terreno</label><input id="terreno_pts" style="width:100%;max-width:420px"><small>Distância da face de trás do muro e cota acima do topo, em metros. Separe os pontos com ponto e vírgula. Exemplo: 2 0; 5 1,5; 8 1,5</small></div>');
+  g.Terrain.push('<div class="campo figura"><label for="terreno_pts">Pontos do terreno</label><input id="terreno_pts" style="width:100%;max-width:420px"><small>Distância da face de trás do muro e cota acima do topo, em metros. Separe os pontos com ponto e vírgula. Dois pontos com a mesma distância fazem um degrau. Exemplo: 2 0; 5 1,5; 8 1,5</small></div>');
   $("quadros").innerHTML = Object.entries(g).map(([q, c]) => `<h2>${esc(q)}</h2><div class="grade">${c.join("")}</div>`).join("");
   figuras($("forma"), iconeMuro);
   figuras($("terreno_tipo"), Terrenos.icone);

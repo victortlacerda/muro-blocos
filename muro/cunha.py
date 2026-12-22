@@ -58,16 +58,17 @@ def _cam(c, z):
 def _E(c, pts, x0, z, th, tipo):
     """Empuxo efetivo horizontal da cunha com a reta em θ a partir do ponto (x0, z)."""
     t = math.tan(th)
-    # onde a reta encontra o terreno
-    f = lambda x: y_terreno(pts, x) + z - (x - x0) * t      # noqa: E731
-    xs = [x0] + [p[0] for p in pts if p[0] > x0]
+    # onde a reta sai no terreno (num degrau, ela sai pela face vertical)
+    fim = [(x0, y_terreno(pts, x0))] + [p for p in pts if p[0] > x0]
+    f = lambda p: p[1] + z - (p[0] - x0) * t      # noqa: E731
     xf = None
-    for a, b in zip(xs, xs[1:]):
-        if f(b) <= 0:
-            xf = a + (b - a) * f(a) / (f(a) - f(b))
+    for p1, p2 in zip(fim, fim[1:]):
+        if f(p2) <= 0:
+            xf = p1[0] + (p2[0] - p1[0]) * f(p1) / (f(p1) - f(p2))
             break
     if xf is None:
-        xf = xs[-1] + f(xs[-1]) / t
+        xf = fim[-1][0] + f(fim[-1]) / t
+    xs = [p[0] for p in fim]
     cortes = sorted({x0, xf} | {x for x in xs if x0 < x < xf}
                     | {x0 + (z - cm["z2"]) / t for cm in c["camadas"] if 0 < (z - cm["z2"]) / t < xf - x0})
     E = 0.0

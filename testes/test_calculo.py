@@ -3,6 +3,7 @@ import copy, math, sys, unittest
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(R))
+from muro import terreno as TER
 from muro import calculo as K, caso as C, cunha as Q
 
 BASE = C.ler(R / "exemplos/exemplo_generico.json")
@@ -83,12 +84,32 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(j[0]["dM"], dM, 4)
 
     def test_terreno_inclinado_peso_e_sentido(self):
-        s = K.estabilidade(caso(terreno_tipo="inclinado e horizontal", omega=20, h_omega=1)); p = K.estabilidade(caso())
+        s = K.estabilidade(caso(terreno_tipo="sobe", ter_d=1 / math.tan(math.radians(20)), ter_s=1 / math.tan(math.radians(20)))); p = K.estabilidade(caso())
         t = math.tan(math.radians(20)); W = {n: w for n, w, _ in s["pesos"]}["Terra sobre o talão"]
         self.assertAlmostEqual(W, 18 * (2.4 * 1.3 + t * 1.3 ** 2 / 2), 2)
         self.assertGreater(s["empuxo"]["F"], p["empuxo"]["F"])
-        d = K.estabilidade(caso(terreno_tipo="descendo e horizontal", omega=20, h_omega=.5))
+        d = K.estabilidade(caso(terreno_tipo="desce", ter_d=1.5, ter_s=3))
         self.assertLess(d["empuxo"]["F"], p["empuxo"]["F"])
+
+    def test_formas_do_terreno(self):
+        v = dict(ter_d=1.5, ter_s=2, ter_x1=1.5, ter_x2=1.5, ter_x3=1, ter_x4=1, ter_z1=.7, ter_z2=.5, terreno_pts="2 0; 2 -1; 4 -1")
+        F = {}
+        for t in TER.TIPOS:
+            e = K.estabilidade(caso(terreno_tipo=t, **v)); F[t] = e["empuxo"]["F"]
+        for t in ("inclinado", "sobe", "plano_sobe", "berma"):
+            self.assertGreater(F[t], F["plano"] + .1, t)
+        for t in ("desce", "plano_desce", "parede"):
+            self.assertLess(F[t], F["plano"] - .1, t)
+
+    def test_degrau_e_terreno_rebaixado(self):
+        F = {"plano": K.estabilidade(caso())["empuxo"]["F"], "pontos": K.estabilidade(caso(terreno_tipo="pontos", terreno_pts="2 0; 2 -1; 4 -1"))["empuxo"]["F"]}
+        # degrau longe do muro não muda nada, e o mesmo degrau dado por pontos dá o mesmo empuxo
+        longe = K.estabilidade(caso(terreno_tipo="parede", ter_x1=30, ter_z1=1))
+        self.assertAlmostEqual(longe["empuxo"]["F"], F["plano"], 1)
+        self.assertAlmostEqual(F["pontos"], K.estabilidade(caso(terreno_tipo="parede", ter_x1=2, ter_z1=1))["empuxo"]["F"], 6)
+        # terreno plano h abaixo do topo: empuxo do muro mais baixo
+        q0 = K.estabilidade(caso(q=0, ter_h=.6))["empuxo"]["F"]; q1 = K.estabilidade(caso(q=0))["empuxo"]["F"]
+        self.assertAlmostEqual(q0 / q1, (2.2 / 2.8) ** 2, 3)
 
     def test_campos_vazios_viram_erro(self):
         for k in ("fk", "psi", "gamma_M"):
