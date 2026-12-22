@@ -98,6 +98,8 @@ def montar(c, r, figs, geo=None):
     d.eq(rf"H_{{res}} = N\tan\psi + aB + P_f = {n(e['N'])}\tan {n(c['psi'], 1)}^\circ + {n(c['a'])} \cdot {n(c['B'])} + "
          rf"{n(e['Pf'])} = {n(e['H_res'])}\ \mathrm{{kN/m}}")
     d.eq(rf"FS = \frac{{H_{{res}}}}{{E}} = \frac{{{n(e['H_res'])}}}{{{n(emp['F'])}}} = {n(e['FS_desl'])}")
+    if c["dente"]:
+        d.p("O dente da sapata entra só com o peso. A resistência extra que ele dá ao deslizamento não é contada.")
     d.h(2, "Tensão na base")
     b = e["base"]
     d.eq(rf"x = \frac{{M_{{res}} - M_{{tomb}}}}{{N}} = {n(b['x'], 3)}\ \mathrm{{m}}, \quad e = \frac{{B}}{{2}} - x = "

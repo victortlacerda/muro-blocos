@@ -1,10 +1,13 @@
-﻿# Muro de blocos · GEO5 2024 Masonry Wall
+# Muro de blocos · GEO5 2024 Masonry Wall
 
 Muro de arrimo de blocos armados sobre sapata de concreto: entrada, cálculo manual e memória em estilo ABNT.
 
-* `PROGRAMA_GEO5.bat`: abre a interface no navegador (ainda sem teste no navegador).
+* `PROGRAMA_GEO5.bat`: abre a interface no navegador. As medidas podem ser digitadas direto no desenho, e há uma vista 3D.
 * `python programa_geo5.py --entrada exemplos/exemplo_generico.json --so-calculo`: cálculo e memória, sem o GEO5.
 * `python testes/test_calculo.py`: testes do cálculo.
+
+Formas do muro (quadro Geometry): uma ou duas larguras de bloco, com ou sem dente. Terreno (quadro Terrain): as onze
+figuras do GEO5. Com terreno horizontal o empuxo é o de Rankine; nos outros casos, o método da cunha (`muro/cunha.py`).
 
 **Falta:** a conferência no GEO5 (`muro/geo5/masonry.py` ainda não existe; o botão correspondente dá erro).
 
