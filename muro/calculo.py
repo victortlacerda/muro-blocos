@@ -83,7 +83,7 @@ class Empuxo:
     horizontal: Rankine exato. Outros terrenos: método da cunha (cunha.py)."""
 
     def __init__(self, c, x0, hmax):
-        self.c, self.p = c, None if c["plano"] else cunha.perfil(c, x0, hmax, c["empuxo"])
+        self.c, self.p = c, None if c["plano"] else cunha.perfil({**c, "terreno": c["terreno_empuxo"]}, x0, hmax, c["empuxo"])
 
     def ate(self, h):
         if self.p is None:

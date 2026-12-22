@@ -27,9 +27,13 @@ def y_terreno(pts, x):
 
 
 def _phi(cm, tipo):
-    """Repouso: atrito mobilizado φm que dá Ka(φm) = K0 = 1 − sen φ, sem coesão."""
-    s = math.sin(math.radians(cm["phi"]))
-    return (math.radians(cm["phi"]), cm["c"]) if tipo == "ativo" else (math.asin(s / (2 - s)), 0.0)
+    """Repouso: cunha ativa sem coesão, que depois é multiplicada por K0/Ka (em perfil)."""
+    return math.radians(cm["phi"]), cm["c"] if tipo == "ativo" else 0.0
+
+
+def _razao(cm, tipo):
+    """K0/Ka da camada, com K0 = 1 − sen φ e Ka de Rankine: 1 + sen φ."""
+    return 1.0 if tipo == "ativo" else 1 + math.sin(math.radians(cm["phi"]))
 
 
 def peso_coluna(c, y, z, total=False):
@@ -111,7 +115,7 @@ def perfil(c, x0, h, tipo, n=40):
         Es.append(e)
         th = t or th
     # sem tração: onde a coesão daria σ < 0, o empuxo é zero
-    dif = [max(b - a, 0.0) for a, b in zip(Es, Es[1:])]
+    dif = [max(b - a, 0.0) * _razao(_cam(c, (zs[i] + zs[i + 1]) / 2), tipo) for i, (a, b) in enumerate(zip(Es, Es[1:]))]
     Es = [0.0]
     for d in dif:
         Es.append(Es[-1] + d)

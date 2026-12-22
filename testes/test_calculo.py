@@ -92,21 +92,21 @@ class T(unittest.TestCase):
         self.assertLess(d["empuxo"]["F"], p["empuxo"]["F"])
 
     def test_formas_do_terreno(self):
-        v = dict(ter_d=1.5, ter_s=2, ter_x1=1.5, ter_x2=1.5, ter_x3=1, ter_x4=1, ter_z1=.7, ter_z2=.5, terreno_pts="2 0; 2 -1; 4 -1")
+        v = dict(R=500, ter_d=1.5, ter_s=2, ter_x1=1.5, ter_x2=1.5, ter_x3=1, ter_x4=1, ter_z1=.7, ter_z2=.5, terreno_pts="2 0; 2 -1; 4 -1")
         F = {}
         for t in TER.TIPOS:
             e = K.estabilidade(caso(terreno_tipo=t, **v)); F[t] = e["empuxo"]["F"]
         for t in ("inclinado", "sobe", "plano_sobe", "berma"):
             self.assertGreater(F[t], F["plano"] + .1, t)
-        for t in ("desce", "plano_desce", "parede"):
+        for t in ("desce", "plano_desce"):
             self.assertLess(F[t], F["plano"] - .1, t)
 
     def test_degrau_e_terreno_rebaixado(self):
         F = {"plano": K.estabilidade(caso())["empuxo"]["F"], "pontos": K.estabilidade(caso(terreno_tipo="pontos", terreno_pts="2 0; 2 -1; 4 -1"))["empuxo"]["F"]}
-        # degrau longe do muro não muda nada, e o mesmo degrau dado por pontos dá o mesmo empuxo
-        longe = K.estabilidade(caso(terreno_tipo="parede", ter_x1=30, ter_z1=1))
-        self.assertAlmostEqual(longe["empuxo"]["F"], F["plano"], 1)
-        self.assertAlmostEqual(F["pontos"], K.estabilidade(caso(terreno_tipo="parede", ter_x1=2, ter_z1=1))["empuxo"]["F"], 6)
+        # degrau que desce não alivia o empuxo, e o mesmo degrau dado por pontos dá o mesmo resultado
+        perto = K.estabilidade(caso(terreno_tipo="parede", ter_x1=2, ter_z1=1))
+        self.assertAlmostEqual(perto["empuxo"]["F"], F["plano"], 1)
+        self.assertAlmostEqual(F["pontos"], perto["empuxo"]["F"], 6)
         # terreno plano h abaixo do topo: empuxo do muro mais baixo
         q0 = K.estabilidade(caso(q=0, ter_h=.6))["empuxo"]["F"]; q1 = K.estabilidade(caso(q=0))["empuxo"]["F"]
         self.assertAlmostEqual(q0 / q1, (2.2 / 2.8) ** 2, 3)
@@ -117,6 +117,10 @@ class T(unittest.TestCase):
         j = K.juntas(c, K._empuxos_parede(c))[0]
         for v, g, tol in ((j["N"], 16.00, .02), (j["M"], 32.99, .06), (j["V"], 35.62, .05), (j["M_Rd"], 98.79, .3)):
             self.assertAlmostEqual(v, g, delta=tol)
+
+    def test_talude_mais_ingreme_que_phi(self):
+        with self.assertRaises(C.ErroCaso):
+            caso(terreno_tipo="inclinado", ter_s=1.2)
 
     def test_campos_vazios_viram_erro(self):
         for k in ("fk", "psi", "gamma_M"):

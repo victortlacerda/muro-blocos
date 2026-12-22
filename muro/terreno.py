@@ -86,6 +86,19 @@ def perfil(p, xmax):
     return out + [(xmax, round(y + fim * (xmax - x), 6))]
 
 
+def sem_degraus(pts):
+    """Terreno para o empuxo: num degrau que desce (outra parede atrás), o alívio não é contado e o terreno segue na
+    cota de cima. A outra parede pode empurrar o solo entre as duas, e contar o alívio seria contra a segurança."""
+    out, piso = [pts[0]], None
+    for a, b in zip(pts, pts[1:]):
+        if b[0] == a[0] and b[1] < a[1]:
+            piso = out[-1][1]
+        y = b[1] if piso is None else max(b[1], piso)
+        if (b[0], y) != out[-1]:
+            out.append((b[0], y))
+    return out
+
+
 def descricao(p):
     b = lambda v: f"{v:.2f}".replace(".", ",")      # noqa: E731
     t = p["terreno_tipo"]

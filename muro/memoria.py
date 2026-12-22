@@ -65,7 +65,9 @@ def montar(c, r, figs, geo=None):
         d.eq(r"E = \max_{\theta} \sum \left[(\Delta W + q\,\Delta x)\tan(\theta - \varphi') - "
              r"c'\,\Delta l\,\frac{\cos\varphi'}{\cos(\theta - \varphi')}\right], \quad \sigma' = \frac{dE}{dz}")
         if c["empuxo"] == "repouso":
-            d.p("Para o empuxo em repouso, usa-se o atrito mobilizado φm que dá Ka(φm) = K0 = 1 − sen φ', sem coesão.")
+            d.p("O empuxo em repouso é o da cunha, sem coesão, multiplicado por K0/Ka = 1 + sen φ' de cada camada.")
+        if c["terreno_empuxo"] != c["terreno"]:
+            d.p("O degrau do terreno não alivia o empuxo no cálculo: a outra parede pode empurrar o solo entre as duas.")
         if e["theta"]:
             d.p(f"Na base da sapata, a superfície crítica tem θ = {br(e['theta'], 1)}°.")
     elif c["empuxo"] == "ativo":
@@ -161,6 +163,10 @@ def montar(c, r, figs, geo=None):
         d.tab(["Grandeza", "Cálculo manual", "GEO5", "Diferença"], geo["linhas"], titulo="Cálculo manual e GEO5 Masonry Wall")
         for a in geo.get("avisos", []):
             d.p(a)
+        for k, leg in (("geometria", "Muro no GEO5, quadro Geometry"), ("verificacao", "Forças e verificação no GEO5, quadro Verification"),
+                       ("parede", "Parede no GEO5, quadro Dimensioning")):
+            if geo.get("fotos", {}).get(k):
+                d.img(geo["fotos"][k], leg, fonte="GEO5 2024 Masonry Wall")
     else:
         d.p("Esta memória traz só o cálculo manual: a conferência no GEO5 não foi feita.")
     d.referencias(REFS)

@@ -3,6 +3,7 @@ obrigatório vazio é erro. Os nomes entre parênteses são os dos quadros do GE
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 from . import terreno as T
@@ -136,6 +137,7 @@ def normalizar(d):
     if -c["terreno"][0][1] >= c["Hb"]:
         raise ErroCaso("Terreno: h tem de ser menor que a altura da parede")
     c["plano"] = c["terreno_tipo"] == T.PLANO and not c["ter_h"]
+    c["terreno_empuxo"] = T.sem_degraus(c["terreno"])
     c["d_v"] = c["t"] - c["c_v"] - c["phi_v"] / 2000
     c["d_s"] = c["hs"] - c["c_s"] - c["phi_s"] / 2000
     if c["d_v"] <= 0 or c["d_s"] <= 0:
@@ -153,6 +155,12 @@ def normalizar(d):
         x["z1"], x["z2"] = z, z + x["espessura"]
         z = x["z2"]
         cams.append(x)
+    # talude que o próprio atrito do aterro não segura
+    phi, tt = cams[0]["phi"], c["terreno_tipo"]
+    m = max((b[1] - a[1]) / (b[0] - a[0]) if b[0] > a[0] else 0.0 for a, b in zip(c["terreno"], c["terreno"][1:]))
+    if m >= math.tan(math.radians(phi)) and (tt == "inclinado" or cams[0]["c"] == 0):
+        raise ErroCaso(f"Terreno: o talude sobe {math.degrees(math.atan(m)):.1f}°, e o solo da primeira camada tem φ' = {phi:.1f}°. "
+                       "Ele não se sustenta. Use um talude mais suave")
     if len({x["nome"] for x in cams}) < len(cams):
         raise ErroCaso("Cada camada precisa de um nome diferente")
     if z < c["H"] + c["dente"] - 1e-9:
