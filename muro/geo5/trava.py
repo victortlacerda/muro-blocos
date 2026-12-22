@@ -8,9 +8,15 @@ from pathlib import Path
 ARQ = Path.home() / "geo5_testes" / "GEO5_EM_USO.lock"
 
 
+DESCANSO = 75       # segundos entre duas rodadas deste programa, para os outros apps terem a vez
+_soltou = 0.0
+
+
 @contextlib.contextmanager
-def trava(espera=1800, log=print):
+def trava(espera=3600, log=print):
+    global _soltou
     ARQ.parent.mkdir(exist_ok=True)
+    time.sleep(max(_soltou + DESCANSO - time.time(), 0) if _soltou else 0)
     t0, avisou = time.time(), False
     while True:
         try:
@@ -29,3 +35,4 @@ def trava(espera=1800, log=print):
         yield
     finally:
         ARQ.unlink(missing_ok=True)
+        _soltou = time.time()

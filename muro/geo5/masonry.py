@@ -96,7 +96,7 @@ class Tela:
     def dialogo(self, t=10):
         t0 = time.time()
         while time.time() - t0 < t:
-            for w in self.g.app.windows():
+            for w in self.g.janelas():
                 if w.is_visible() and w.handle != self.g.main.handle and w.class_name() not in ("TApplication", "#32768", "SysShadow"):
                     time.sleep(0.3)
                     return w
@@ -133,7 +133,7 @@ def blocos(t, c):
             t.digitar(lb, b)
             t.digitar(lh, c["h_bloco"])
             t.botao(d, "Add")
-        for w in t.g.app.windows():
+        for w in t.g.janelas():
             if w.is_visible() and w.handle != t.g.main.handle and w.class_name() not in ("TApplication", "#32768", "SysShadow"):
                 t.botao(w, "Cancel", "Close")
     return [next(i for i, (x, h) in enumerate(tipos) if abs(b - x) < 1e-6 and abs(c["h_bloco"] - h) < 1e-6) for b in larg]
@@ -397,7 +397,7 @@ def conferir(c, r, destino, pasta_exe=None, log=print):
             arq = g.exportar_relatorio(destino / "masonry_wall_relatorio.txt")
         except Exception:
             foto("erro")
-            for i, w in enumerate(w for w in g.app.windows() if w.is_visible() and w.handle != g.main.handle and w.class_name() != "TApplication"):
+            for i, w in enumerate(w for w in g.janelas() if w.is_visible() and w.handle != g.main.handle and w.class_name() != "TApplication"):
                 try:
                     tirar_foto(w.handle, destino / f"geo5_erro_janela{i}.png")
                     log("  janela aberta: " + "; ".join(f"{x.class_name()} {x.window_text()!r}" for x in [w] + w.descendants())[:1500])

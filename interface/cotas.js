@@ -74,6 +74,9 @@
     t.innerHTML = svgTexto.trim();
     if (velho) velho.replaceWith(t.content.firstElementChild); else div.prepend(t.content.firstElementChild);
     sobrepor(div, cotas);
+    // a janela mudou de largura: as caixinhas acompanham o desenho
+    div._cotas = cotas;
+    if (!div._obs) { div._obs = new ResizeObserver(() => sobrepor(div, div._cotas)); div._obs.observe(div); }
   }
 
   window.Cotas = { linha, sobrepor, desenhar, COR };

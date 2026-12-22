@@ -107,7 +107,6 @@ function montar() {
   v3d = new Vista3D($("v3d")); v3d.ocultos.add("armadura");
   $("grupos").innerHTML = Object.entries(GRUPOS).map(([k, t]) => `<label><input type="checkbox" ${k === "armadura" ? "" : "checked"} value="${k}"> ${t}</label>`).join("");
   $("grupos").onchange = (e) => { v3d.ocultos[e.target.checked ? "delete" : "add"](e.target.value); v3d.pedir(); };
-  addEventListener("resize", atualizar3d);
   document.body.addEventListener("input", (e) => { if (!e.target.closest("#grupos")) atualizar3d(); });
   for (const q of ["quadros", "escolhas"]) $(q).addEventListener("change", (e) => { if (e.target.tagName === "SELECT") { condicionais(); atualizar3d(); } });
   $("camadas").tHead.innerHTML = "<tr>" + def.camada.map(([, r, u]) => `<th>${esc(r)}${u ? ` (${esc(u)})` : ""}</th>`).join("") + "<th></th></tr>";
