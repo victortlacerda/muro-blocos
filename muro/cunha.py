@@ -129,17 +129,37 @@ def inclinacao(c, x0, h):
     return td
 
 
-def plano_talao(c, x0, z, beta):
+def plano_talao(c, x0, z):
     """Empuxo pelo plano inclinado do talão (o modelo do GEO5). A terra entre esse plano, para o lado do muro, e o plano
     vertical x0 desce junto com a cunha, com atrito φ' e coesão c' no plano. Do equilíbrio dela sai tan δ no plano vertical:
         V = [E + c·l·cosφ/cos(a − φ)]/tan(a − φ),    E·tan δ = V − We
-    a: ângulo do plano com a horizontal (Rankine, com o terreno em β); We: peso dessa terra, com a sobrecarga.
-    Devolve também a distância xe de We até x0, tan a e a altura h do plano. Com terreno horizontal, δ = 0 e V = We."""
-    pts, cm = c["terreno"], _cam(c, z - 1e-6)
+    a: ângulo do plano com a horizontal, procurado para dar o maior E (o menor δ); We: peso dessa terra, com a sobrecarga.
+    Devolve também a distância xe de We até x0, tan a e a altura h do plano. Com terreno horizontal, a = 45° + φ/2, δ = 0
+    e V = We; com talude contínuo, dá Rankine."""
+    cm = _cam(c, z - 1e-6)
     ph, co = _phi(cm, "ativo")
-    b = min(max(beta, 0.0), ph)
-    a = math.pi / 4 + ph / 2 + (math.asin(min(math.sin(b) / math.sin(ph), 1.0)) - b) / 2 if ph else math.pi / 4
-    ta, n, We, Mw = math.tan(a), 400, 0.0, 0.0
+    tab = [-0.95 + i * (math.tan(ph) + 0.95) / 24 for i in range(25)]
+    Es = [max(empuxo_max(c, c["terreno"], x0, z, "ativo", t)[0], 1e-9) for t in tab]      # E(tan δ), a mesma para todos os planos
+
+    def E(td):
+        k = min(max(int((td - tab[0]) / (tab[1] - tab[0])), 0), 23)
+        f = (td - tab[k]) / (tab[1] - tab[0])
+        return Es[k] * (Es[k + 1] / Es[k]) ** f
+    a0, a1 = ph + 0.15, math.pi / 2 - 0.03
+    pior = None
+    for n in (24, 10):
+        d = (a1 - a0) / n
+        for i in range(n + 1):
+            p = _plano(c, x0, z, a0 + i * d, ph, co, E, tab)
+            if pior is None or p["td"] < pior["td"]:
+                pior = p
+        a0, a1 = pior["a"] - d, pior["a"] + d
+    return pior
+
+
+def _plano(c, x0, z, a, ph, co, E, tab, n=200):
+    pts, ta = c["terreno"], math.tan(a)
+    We = Mw = sf = 0.0
     h = z + max(y_terreno(pts, x0 - i * z / ta / 50) for i in range(51))
     dx = h / ta / n
     for i in range(n):
@@ -149,20 +169,15 @@ def plano_talao(c, x0, z, beta):
             w = (peso_coluna(c, y, zb) + c["q"]) * dx
             We, Mw, sf = We + w, Mw + w * s, s + dx / 2
     k = co * sf / math.cos(a) * math.cos(ph) / math.cos(a - ph)
-
-    def erro(td):
-        E = max(empuxo_max(c, c["terreno"], x0, z, "ativo", td)[0], 1e-9)
-        V = (E + k) / math.tan(a - ph)
-        return E * td - V + We, V
-    lo, hi = -0.95, math.tan(ph)
-    for _ in range(16):
+    V = lambda td: (E(td) + k) / math.tan(a - ph)             # noqa: E731
+    lo, hi = tab[0], tab[-1]
+    for _ in range(30):
         td = (lo + hi) / 2
-        if erro(td)[0] > 0:
+        if E(td) * td - V(td) + We > 0:
             hi = td
         else:
             lo = td
-    td = (lo + hi) / 2
-    return {"td": td, "V": erro(td)[1], "We": We, "xe": Mw / We, "ta": ta, "h": sf * ta}
+    return {"a": a, "td": td, "V": V(td), "We": We, "xe": Mw / We if We else 0.0, "ta": ta, "h": sf * ta}
 
 
 def perfil(c, x0, h, tipo, n=40, td=0.0):

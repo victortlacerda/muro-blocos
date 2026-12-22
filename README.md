@@ -18,4 +18,9 @@ descrito no começo de `muro/geo5/masonry.py`. Enquanto ele roda, não use o mou
 * O GEO5 dimensiona a parede com empuxo em repouso, e esse é o padrão do cálculo manual. Ele usa γM = 1,8 fixo.
 * Com duas larguras, a parte de baixo no GEO5 são dois blocos lado a lado: um de largura t e outro que completa t2.
 * Num degrau do terreno (outra parede atrás), o cálculo manual não conta o alívio do empuxo.
+* O empuxo no talão usa o menor δ entre a inclinação média do terreno e a que sai do plano inclinado do talão ao muro,
+  procurado para dar o maior empuxo (`cunha.plano_talao`). Com o terreno descendo, δ fica negativo.
+* A adesão na base age na largura B − 2|e|, como no GEO5.
+* Com água, o GEO5 não conta o peso da água sobre o talão. A tabela de comparação segue a convenção dele.
+* Em terrenos planos perto do muro que sobem depois, o empuxo manual saiu até 4,5% menor que o do GEO5.
 * O dente da sapata entra só com o peso no cálculo manual.

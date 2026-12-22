@@ -357,6 +357,8 @@ def conferir_entrada(c, r):
     """Se o Copy data falhar, o GEO5 cola o que copiou antes: o relatório tem de ser deste muro."""
     if sorted(set(r["solos"])) != sorted(cm["nome"] for cm in c["camadas"]):
         raise G.ErroGeo5(f"O Masonry Wall recebeu outros solos: {r['solos']}")
+    z0 = min((b for _, b in r["pontos"]), default=0.0)     # no terreno por pontos, z = 0 é o começo do terreno
+    r["pontos"] = [(a, b - z0) for a, b in r["pontos"]]
     falta = [p for p in _contorno(c) if not any(abs(a - p[0]) < 0.0101 and abs(b - p[1]) < 0.0101 for a, b in r["pontos"])]
     if falta:
         raise G.ErroGeo5(f"O Masonry Wall ficou com outra geometria: {r['pontos']}; faltam {falta}")
@@ -367,16 +369,25 @@ def comparar(c, r, g):
     """Linhas [grandeza, manual, GEO5, diferença] com as mesmas hipóteses do GEO5 e os avisos."""
     e, j = r["est"], r["juntas"][0]
     b = e["casos_base"][-1]                         # com a sobrecarga sobre o talão, como o GEO5
-    Mres = e["M_res"] + b["Q"] * (c["B"] - c["bt"] / 2)
-    Hres = e["H_res"] + b["Q"] * K.math.tan(K.math.radians(c["psi"]))
-    F = e["empuxo"]["F"]
-    itens = [("Empuxo horizontal sobre o muro (kN/m)", F, g["Hact"], 2), ("Força vertical na base N (kN/m)", b["N"], g["N"], 2),
+    # convenções do GEO5: o empuxo da frente é descontado do empuxo atrás; entra a terra sobre a ponta e não entra o peso
+    # da água sobre o talão (o GEO5 usa o peso submerso da terra e ainda desconta a subpressão)
+    hf = max(c["D"] - c["hs"], 0.0) if c["frente"] != "nenhuma" else 0.0
+    ha = max(c["Hp"] - c["zw"], 0.0) if c["zw"] is not None else 0.0
+    mais = [(b["Q"], c["B"] - c["bt"] / 2), (K.camada(c, c["H"] - c["D"] / 2)["gamma"] * hf * c["bp"] if hf else 0.0, c["bp"] / 2),
+            (-K.GAMMA_W * ha * c["bt"], c["B"] - c["bt"] / 2)]
+    soma, msoma = sum(w for w, _ in mais), sum(w * x for w, x in mais)
+    Mres, Mt = e["M_res"] - e["Mf"] + msoma, e["M_tomb"] - e["Mf"]
+    N, F = e["N"] + soma, e["empuxo"]["F"] - e["Pf"]
+    Hres = N * K.math.tan(K.math.radians(c["psi"])) + c["a"] * (c["B"] - 2 * abs((c["B"] / 2 - (Mres - Mt) / N)))
+    exc = c["B"] / 2 - (Mres - Mt) / N
+    sigma = N / (c["B"] - 2 * abs(exc))
+    itens = [("Empuxo horizontal sobre o muro (kN/m)", F, g["Hact"], 2), ("Força vertical na base N (kN/m)", N, g["N"], 2),
              ("Força resistente ao deslizamento (kN/m)", Hres, g["Hres"], 2),
-             ("FS ao tombamento", Mres / e["M_tomb"], g["FS_o"], 2), ("FS ao deslizamento", Hres / F, g["FS_s"], 2),
-             ("Excentricidade e/B", abs(b["e"]) / c["B"], abs(g["e_rel"]) if g["e_rel"] is not None else None, 3),
-             ("Tensão na base (kPa)", b["sigma"], g["sigma"], 2)]
+             ("FS ao tombamento", Mres / Mt, g["FS_o"], 2), ("FS ao deslizamento", Hres / F, g["FS_s"], 2),
+             ("Excentricidade e/B", abs(exc) / c["B"], abs(g["e_rel"]) if g["e_rel"] is not None else None, 3),
+             ("Tensão na base (kPa)", sigma, g["sigma"], 2)]
     if c["R"]:
-        itens.append(("FS da capacidade de carga", c["R"] / b["sigma"], g["FS_b"], 2))
+        itens.append(("FS da capacidade de carga", c["R"] / sigma, g["FS_b"], 2))
     if c["empuxo_parede"] == "repouso" or c["empuxo"] == "repouso":
         itens += [("Junta 1: normal N (kN/m)", j["N"], g["NRd"][1], 2), ("Junta 1: momento M (kN·m/m)", j["M"] + j["dM"] + j["M2"], g["MRd"][1], 2),
                   ("Junta 1: cortante V (kN/m)", j["V"], g["VRd"][1], 2)]
@@ -386,6 +397,14 @@ def comparar(c, r, g):
     avisos = []
     if abs(c["gamma_M"] - 1.8) > 1e-9:
         avisos.append("O GEO5 usa sempre γM = 1,8 para a alvenaria, e o cálculo manual usou outro valor.")
+    if ha:
+        avisos.append("Nesta tabela, o peso da água sobre o talão foi retirado do cálculo manual, porque o GEO5 não o conta. Nas "
+                      "verificações da memória ele entra, e os fatores de segurança com água saem maiores que os do GEO5.")
+    if c["frente"] != "nenhuma":
+        avisos.append("Nesta tabela, como no GEO5, o empuxo da frente é descontado do empuxo atrás do muro e a terra sobre a ponta entra "
+                      "no peso. Nas verificações da memória, o empuxo da frente soma na resistência e essa terra não entra.")
+        if c["dente"]:
+            avisos.append("O GEO5 conta o empuxo da frente até o fundo do dente, e o cálculo manual, só até o fundo da sapata.")
     return linhas, avisos
 
 

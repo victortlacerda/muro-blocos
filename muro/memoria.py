@@ -71,7 +71,7 @@ def montar(c, r, figs, geo=None):
         if e["Fv"]:
             d.p(f"E é a parcela horizontal, e o empuxo faz o ângulo δ = {br(e['delta'], 1)}° com a horizontal. δ é o menor de dois valores: a "
                 "inclinação média do terreno em cima da cunha crítica e o que resulta do equilíbrio da terra entre o plano vertical e o plano "
-                "inclinado que sai do talão para o lado do muro, com atrito φ'. "
+                "inclinado que sai do talão para o lado do muro, com atrito φ' e na posição que dá o maior empuxo. "
                 + ("O terreno desce atrás do muro, e por isso a componente vertical alivia a sapata e entra com sinal negativo. "
                    if e["delta"] < 0 else "A componente vertical E tan δ entra nos pesos. ") + "Na parede, o empuxo é horizontal.")
         if e["theta"]:
@@ -103,9 +103,11 @@ def montar(c, r, figs, geo=None):
     d.h(2, "Tombamento")
     d.eq(rf"FS = \frac{{M_{{res}}}}{{M_{{tomb}}}} = \frac{{{n(e['M_res'])}}}{{{n(e['M_tomb'])}}} = {n(e['FS_tomb'])}")
     d.h(2, "Deslizamento na base")
-    d.eq(rf"H_{{res}} = N\tan\psi + aB + P_f = {n(e['N'])}\tan {n(c['psi'], 1)}^\circ + {n(c['a'])} \cdot {n(c['B'])} + "
+    d.eq(rf"H_{{res}} = N\tan\psi + a(B - 2|e|) + P_f = {n(e['N'])}\tan {n(c['psi'], 1)}^\circ + {n(c['a'])} \cdot {n(e['larg_desl'], 3)} + "
          rf"{n(e['Pf'])} = {n(e['H_res'])}\ \mathrm{{kN/m}}")
     d.eq(rf"FS = \frac{{H_{{res}}}}{{E}} = \frac{{{n(e['H_res'])}}}{{{n(emp['F'])}}} = {n(e['FS_desl'])}")
+    if c["a"]:
+        d.p("A adesão age só na largura efetiva da base, B − 2|e|, com a excentricidade sem a sobrecarga sobre o talão.")
     if c["dente"]:
         d.p("O dente da sapata entra só com o peso. A resistência extra que ele dá ao deslizamento não é contada.")
     d.h(2, "Tensão na base")

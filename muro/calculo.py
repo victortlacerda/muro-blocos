@@ -91,7 +91,7 @@ class Empuxo:
             desce = any(b[1] < a[1] - 1e-9 for a, b in zip(ce["terreno"], ce["terreno"][1:]))
             if inclinado and c["empuxo"] == "ativo":
                 self.td = cunha.inclinacao(ce, x0, hmax)
-                pl = cunha.plano_talao(ce, x0, hmax, math.atan(self.td))
+                pl = cunha.plano_talao(ce, x0, hmax)
                 if pl["td"] < self.td:
                     self.td = pl["td"]
                     if self.td < 0:                  # a tensão cresce desde a saída do plano inclinado, mais acima
@@ -212,9 +212,9 @@ def estabilidade(c):
             break
     pior = max(casos, key=lambda k: k["sigma"])
     e_rel = max(abs(k["e"]) for k in casos) / B
-    H_res = N * math.tan(math.radians(c["psi"])) + c["a"] * B + Pf
+    H_res = N * math.tan(math.radians(c["psi"])) + c["a"] * max(casos[0]["larg"], 0.0) + Pf        # adesão só na largura B − 2|e|, como o GEO5
     r = {"empuxo": e, "diagrama": emp.diagrama(H), "theta": emp.p["theta"] if emp.p else None, "pesos": pesos, "Fv": Fv, "delta": math.degrees(math.atan(emp.td)), "U": U, "M_U": M_U, "Pf": Pf, "Mf": Mf, "N": N, "M_res": M_res, "M_tomb": M_tomb,
-         "FS_tomb": M_res / M_tomb if M_tomb else math.inf, "H_res": H_res,
+         "FS_tomb": M_res / M_tomb if M_tomb else math.inf, "H_res": H_res, "larg_desl": max(casos[0]["larg"], 0.0),
          "FS_desl": H_res / e["F"] if e["F"] else math.inf, "casos_base": casos, "base": pior, "e_rel": e_rel,
          "FS_base": c["R"] / pior["sigma"] if c["R"] else None}
     r["ok_tomb"] = r["FS_tomb"] >= c["FS_tomb"]
