@@ -1,0 +1,7 @@
+{"nome": "Exemplo genérico", "t": 0.29, "h_bloco": 0.20, "n_fiadas": 12, "fk": 6.0, "bp": 0.50, "bt": 1.30, "hs": 0.40,
+ "gamma_alv": 22, "gamma_conc": 25, "fck": 25, "fyk": 500, "Es": 210, "q": 10, "zw": null, "psi": 24, "a": 0, "D": null,
+ "R": 500, "FS_tomb": 2.0, "FS_desl": 1.5, "FS_base": 3.0, "e_max": 0.333, "gamma_f": 1.4, "gamma_M": 1.8, "gamma_c": 1.4,
+ "gamma_s": 1.15, "phi_v": 12.5, "s_v": 0.20, "c_v": 0.05, "phi_s": 12.5, "s_s": 0.15, "c_s": 0.05,
+ "empuxo": "ativo", "frente": "nenhuma", "subpressao": "nao",
+ "camadas": [{"nome": "Aterro arenoso", "espessura": 2.8, "gamma": 18, "gamma_sat": 20, "phi": 32, "c": 0, "E": 30, "nu": 0.3},
+             {"nome": "Solo residual", "espessura": 6, "gamma": 19, "gamma_sat": 20, "phi": 32, "c": 10, "E": 50, "nu": 0.3}]}
