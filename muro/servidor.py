@@ -7,7 +7,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlparse
 
-from . import calculo, caso, fluxo
+from . import calculo, caso, fluxo, geometria
 
 INTERFACE = fluxo.RAIZ / "interface"
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -50,7 +50,7 @@ class Tratador(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         u = unquote(urlparse(self.path).path)
         if u == "/api/campos":
-            return self._json({"campos": caso.CAMPOS, "camada": caso.CAMADA, "opcoes": caso.OPCOES,
+            return self._json({"campos": caso.CAMPOS, "camada": caso.CAMADA, "opcoes": caso.OPCOES, "quando": caso.QUANDO,
                                "exemplo": caso.ler(fluxo.RAIZ / "exemplos/exemplo_generico.json")})
         if u == "/api/estado":
             return self._json(ESTADO)
@@ -64,6 +64,8 @@ class Tratador(BaseHTTPRequestHandler):
             return self._json({"erro": "origem não permitida"}, 403)
         try:
             d = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+            if self.path == "/api/vista":
+                return self._json(geometria.vista3d(caso.normalizar(d)))
             if self.path == "/api/calcular":
                 return self._json(calculo.calcular(caso.normalizar(d)))
             if self.path == "/api/memoria":

@@ -3,7 +3,7 @@ import copy, math, sys, unittest
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(R))
-from muro import calculo as K, caso as C
+from muro import calculo as K, caso as C, cunha as Q
 
 BASE = C.ler(R / "exemplos/exemplo_generico.json")
 
@@ -56,6 +56,39 @@ class T(unittest.TestCase):
         r = K.calcular(caso(h=0.3, n_fiadas=10)); H = 2.3; Ka = math.tan(math.radians(29)) ** 2
         self.assertAlmostEqual(r["arranque"]["V"], Ka * (18 * H * H / 2 + 10 * H), 6)
         self.assertAlmostEqual(r["juntas"][0]["h"], 2.0); self.assertIsNone(K.calcular(caso())["arranque"])
+
+    def test_cunha_contra_formulas(self):
+        """Cunha: Rankine no terreno horizontal (com q, c' e água) e Coulomb no talude contínuo."""
+        c = caso(); c["terreno"] = [(0, 0)]
+        p, e = Q.perfil(c, 1.3, 2.8, "ativo"), K.esforcos_empuxo(c, 2.8)
+        self.assertAlmostEqual(p["F"] / e["F"], 1, 3); self.assertAlmostEqual(p["M"] / e["M"], 1, 3)
+        cam = copy.deepcopy(BASE["camadas"]); cam[0]["c"] = 5
+        c = caso(camadas=cam, zw=1.0); c["terreno"] = [(0, 0)]
+        p, e = Q.perfil(c, 0, 2.8, "ativo"), K.esforcos_empuxo(c, 2.8)
+        self.assertAlmostEqual(p["F"] / e["F_solo"], 1, 1)
+        c = caso(q=0); f, b = math.radians(32), math.radians(15); c["terreno"] = [(0, 0), (100, 100 * math.tan(b))]
+        Ka = math.cos(f) ** 2 / (1 + math.sqrt(math.sin(f) * math.sin(f - b) / math.cos(b))) ** 2
+        p = Q.perfil(c, 0, 2.8, "ativo"); self.assertAlmostEqual(p["F"] / (Ka * 18 * 2.8 ** 2 / 2), 1, 3)
+        self.assertAlmostEqual(p["M"] / (p["F"] * 2.8 / 3), 1, 2)
+
+    def test_duas_larguras_e_dente(self):
+        c = caso(forma="dois_dente", t2=.39, n2=4, x1=.7, x2=.3, x3=.3); e = K.estabilidade(c)
+        P = {n: (w, x) for n, w, x in e["pesos"]}; g = 23
+        for n, w, x in (("Parede, trecho de cima", g * .29 * 1.6, .645), ("Parede, trecho de baixo", g * .39 * .8, .695),
+                        ("Dente da sapata", g * .3 * .3, 2.19 - .45), ("Terra sobre o degrau da parede", 18 * 1.6 * .1, .84),
+                        ("Terra sobre o talão", 18 * 2.4 * 1.3, 1.54)):
+            self.assertAlmostEqual(P[n][0], w, 4); self.assertAlmostEqual(P[n][1], x, 4)
+        j = K.calcular(c)["juntas"]; self.assertEqual([q["t"] for q in j[:5]], [.39] * 4 + [.29])
+        dM = g * .29 * 1.6 * .05 - 18 * 1.6 * .1 * .145
+        self.assertAlmostEqual(j[0]["dM"], dM, 4)
+
+    def test_terreno_inclinado_peso_e_sentido(self):
+        s = K.estabilidade(caso(terreno_tipo="inclinado e horizontal", omega=20, h_omega=1)); p = K.estabilidade(caso())
+        t = math.tan(math.radians(20)); W = {n: w for n, w, _ in s["pesos"]}["Terra sobre o talão"]
+        self.assertAlmostEqual(W, 18 * (2.4 * 1.3 + t * 1.3 ** 2 / 2), 2)
+        self.assertGreater(s["empuxo"]["F"], p["empuxo"]["F"])
+        d = K.estabilidade(caso(terreno_tipo="descendo e horizontal", omega=20, h_omega=.5))
+        self.assertLess(d["empuxo"]["F"], p["empuxo"]["F"])
 
     def test_campos_vazios_viram_erro(self):
         for k in ("fk", "psi", "gamma_M"):

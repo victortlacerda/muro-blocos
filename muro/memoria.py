@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from . import caso as C
+from . import caso as C, terreno as T
 from .calculo import NOMES, coef
 from .croquis import br
 from .documento import Documento
@@ -47,7 +47,8 @@ def montar(c, r, figs, geo=None):
 
     d.h(1, "Dados de entrada")
     d.tab(["Campo", "Quadro do GEO5", "Valor", "Unidade"],
-          [[rot, quadro, _val(c, k), un] for k, quadro, rot, un, *_ in C.CAMPOS], titulo="Dados do muro")
+          [[rot, quadro, _val(c, k), un] for k, quadro, rot, un, *_ in C.CAMPOS
+           if k not in C.QUANDO or c[C.QUANDO[k][0]] in C.QUANDO[k][1]], titulo="Dados do muro")
     d.tab(["Opção", "Quadro do GEO5", "Escolha"],
           [[rot, quadro, ops[c[k]]] for k, (quadro, rot, ops) in C.OPCOES.items()], titulo="Opções de cálculo")
     d.tab(["Camada", "Espessura (m)", "γ (kN/m³)", "γsat (kN/m³)", "φ' (°)", "c' (kPa)", "E (MPa)", "ν"],
@@ -56,17 +57,27 @@ def montar(c, r, figs, geo=None):
           legenda="E e ν só servem para levar o perfil ao GEO5. O cálculo do muro não depende deles.")
 
     d.h(1, "Empuxo de terra")
-    d.p("O empuxo é calculado no plano vertical que passa pela extremidade do talão, com terreno horizontal e sem atrito "
-        "nesse plano. A terra sobre o talão entra como peso do muro.")
-    if c["empuxo"] == "ativo":
+    d.p(f"O empuxo é calculado no plano vertical que passa pela extremidade do talão, sem atrito nesse plano. A terra "
+        f"sobre o talão entra como peso do muro. Terreno: {T.descricao(c)}.")
+    if not c["plano"]:
+        d.p("Como o terreno não é horizontal, vale o método da cunha de Coulomb: a cunha é dividida em fatias verticais e, "
+            "para cada profundidade, procura-se a inclinação θ da superfície de ruptura que dá o maior empuxo.")
+        d.eq(r"E = \max_{\theta} \sum \left[(\Delta W + q\,\Delta x)\tan(\theta - \varphi') - "
+             r"c'\,\Delta l\,\frac{\cos\varphi'}{\cos(\theta - \varphi')}\right], \quad \sigma' = \frac{dE}{dz}")
+        if c["empuxo"] == "repouso":
+            d.p("Para o empuxo em repouso, usa-se o atrito mobilizado φm que dá Ka(φm) = K0 = 1 − sen φ', sem coesão.")
+        if e["theta"]:
+            d.p(f"Na base da sapata, a superfície crítica tem θ = {br(e['theta'], 1)}°.")
+    elif c["empuxo"] == "ativo":
         d.eq(r"K_a = \frac{1 - \sin\varphi'}{1 + \sin\varphi'}, \quad \sigma'_a = K_a\,\sigma'_v - 2c'\sqrt{K_a} \geq 0")
     else:
         d.eq(r"K_0 = 1 - \sin\varphi', \quad \sigma'_0 = K_0\,\sigma'_v")
     d.tab(["Camada", "K"], [[cm["nome"], br(coef(cm, c["empuxo"]), 4)] for cm in c["camadas"] if cm["z1"] < c["H"] - 1e-6],
           titulo="Coeficientes de empuxo")
     d.tab(["z topo (m)", "σ' topo (kPa)", "z base (m)", "σ' base (kPa)", "Força (kN/m)"],
-          [[br(a), br(s1), br(b), br(s2), br((s1 + s2) / 2 * (b - a))] for a, s1, b, s2 in r["diagrama"]],
-          titulo="Diagrama de empuxo até a base da sapata")
+          [[br(a), br(s1), br(b), br(s2), br((s1 + s2) / 2 * (b - a))] for a, s1, b, s2 in r["diagrama"][::1 if c["plano"] else 4]],
+          titulo="Diagrama de empuxo até a base da sapata",
+          legenda=None if c["plano"] else "a tabela mostra um a cada quatro trechos do cálculo.")
     d.eq(rf"E = {n(emp['F_solo'])} + {n(emp['F_agua'])} = {n(emp['F'])}\ \mathrm{{kN/m}}, \quad "
          rf"M_E = {n(emp['M_solo'])} + {n(emp['M_agua'])} = {n(emp['M'])}\ \mathrm{{kN \cdot m/m}}")
     d.p("Em cada soma, a primeira parcela é do solo com a sobrecarga e a segunda é da água. O momento é em relação à base da sapata.")
@@ -107,15 +118,18 @@ def montar(c, r, figs, geo=None):
     d.h(2, f"Junta mais solicitada (junta {j['j']})")
     d.eq(rf"M_d = \gamma_f M = {n(c['gamma_f'])} \cdot {n(j['M'])}" + (rf" + {n(j['M2'])}" if j["M2"] else "")
          + rf" = {n(j['Md'])}\ \mathrm{{kN \cdot m/m}}, \quad N = {n(j['N'])}\ \mathrm{{kN/m}}")
+    if j["dM"]:
+        d.p(f"Como a parede tem duas larguras, o peso do trecho de cima e o da terra sobre o degrau somam "
+            f"{br(j['dM'])} kN·m/m ao momento da junta. O alívio não é majorado.")
     if j["M2"]:
         d.p("A parcela somada é o momento de segunda ordem, porque a esbeltez passa de 12.")
     d.eq(rf"C - A_s\sigma_s = N \;\Rightarrow\; x = {n(j['x'] * 100)}\ \mathrm{{cm}}, \quad C = {n(j['C'])}\ \mathrm{{kN/m}}, \quad "
          rf"\sigma_s = {n(j['sigma_s'] / 1000, 1)}\ \mathrm{{MPa}}")
     d.eq(rf"M_{{Rd}} = C\left(\frac{{t}}{{2}} - {n(j['beta'], 3)}x\right) + A_s\sigma_s\left(d - \frac{{t}}{{2}}\right) = "
          rf"{n(j['M_Rd'])}\ \mathrm{{kN \cdot m/m}}")
-    d.eq(rf"f_{{vd}} = \frac{{0{{,}}35 + 17{{,}}5\rho}}{{\gamma_M}} = {n(j['fvd'] / 1000, 3)}\ \mathrm{{MPa}}, \quad "
-         rf"V_{{Rd}} = f_{{vd}}\,d = {n(j['V_Rd'])}\ \mathrm{{kN/m}} \quad (V_d = {n(j['Vd'])}\ \mathrm{{kN/m}})")
-    d.tab(["Junta", "z (m)", "N (kN/m)", "M_d (kN·m/m)", "M_Rd (kN·m/m)", "V_d (kN/m)", "V_Rd (kN/m)", "Situação"],
+    d.eq(rf"f_{{vd}} = \frac{{0{{,}}35 + 17{{,}}5\rho}}{{\gamma_M}} = {n(j['fvd'] / 1000, 3)}\ \mathrm{{MPa}}")
+    d.eq(rf"V_{{Rd}} = f_{{vd}}\,d = {n(j['V_Rd'])}\ \mathrm{{kN/m}} \quad (V_d = {n(j['Vd'])}\ \mathrm{{kN/m}})")
+    d.tab(["Junta", "z (m)", "N (kN/m)", "Md (kN·m/m)", "MRd (kN·m/m)", "Vd (kN/m)", "VRd (kN/m)", "Situação"],
           [[q["j"], br(q["h"]), br(q["N"]), br(q["Md"]), br(q["M_Rd"]), br(q["Vd"]), br(q["V_Rd"]),
             "atende" if q["ok_M"] and q["ok_V"] else "NÃO atende"] for q in r["juntas"]],
           titulo="Verificação das juntas", legenda="a junta 1 é a primeira acima do concreto.")

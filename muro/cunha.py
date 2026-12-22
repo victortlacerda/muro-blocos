@@ -1,0 +1,119 @@
+"""Empuxo com terreno qualquer atrás do muro: método da cunha (Coulomb), por equilíbrio de fatias verticais.
+
+Terreno: poligonal [(x, y)], x a partir da face de trás do muro, y para cima a partir do topo do muro; depois do último
+ponto o terreno segue horizontal. O plano do empuxo é vertical, em x0, sem atrito. Para cada profundidade z do plano, a
+superfície de ruptura é a reta que dá o maior empuxo. Por fatia, com forças horizontais entre as fatias:
+
+    dE = (dW + q·dx − u·dl·cosθ)·tan(θ − φ) − c·dl·cosφ/cos(θ − φ)      (parcela efetiva do solo)
+
+Com terreno horizontal e uma camada, dá o empuxo de Rankine. O diagrama sai da derivada do empuxo: σ(z) = dE/dz, e
+o momento na profundidade h é a integral de E(z) de 0 a h."""
+from __future__ import annotations
+
+import math
+
+from .caso import GAMMA_W
+
+N_FATIAS = 60
+
+
+def y_terreno(pts, x):
+    if x <= pts[0][0]:
+        return pts[0][1]
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        if x <= x2:
+            return y2 if x2 == x1 else y1 + (y2 - y1) * (x - x1) / (x2 - x1)
+    return pts[-1][1]
+
+
+def _phi(cm, tipo):
+    """Repouso: atrito mobilizado φm que dá Ka(φm) = K0 = 1 − sen φ, sem coesão."""
+    s = math.sin(math.radians(cm["phi"]))
+    return (math.radians(cm["phi"]), cm["c"]) if tipo == "ativo" else (math.asin(s / (2 - s)), 0.0)
+
+
+def peso_coluna(c, y, z, total=False):
+    """Peso da coluna de solo entre o terreno (cota y acima do topo) e a profundidade z. Acima do topo do muro o solo é
+    o da primeira camada; se o terreno desce, a coluna começa na cota do terreno."""
+    zw = c["zw"] if c["zw"] is not None else math.inf
+    cams = c["camadas"]
+    s = cams[0]["gamma"] * max(y + min(z, 0.0), 0.0) if y > 0 else 0.0
+    ini = max(-y, 0.0)
+    for i, cm in enumerate(cams):
+        a, b = max(cm["z1"], ini), min(cm["z2"] if i < len(cams) - 1 else math.inf, z)
+        if b <= a:
+            continue
+        seco = max(min(b, max(zw, a)) - a, 0.0)
+        s += cm["gamma"] * seco + (cm["gamma_sat"] - (0 if total else GAMMA_W)) * (b - a - seco)
+    return s
+
+
+def _cam(c, z):
+    for cm in c["camadas"]:
+        if z < cm["z2"]:
+            return cm
+    return c["camadas"][-1]
+
+
+def _E(c, pts, x0, z, th, tipo):
+    """Empuxo efetivo horizontal da cunha com a reta em θ a partir do ponto (x0, z)."""
+    t = math.tan(th)
+    # onde a reta encontra o terreno
+    f = lambda x: y_terreno(pts, x) + z - (x - x0) * t      # noqa: E731
+    xs = [x0] + [p[0] for p in pts if p[0] > x0]
+    xf = None
+    for a, b in zip(xs, xs[1:]):
+        if f(b) <= 0:
+            xf = a + (b - a) * f(a) / (f(a) - f(b))
+            break
+    if xf is None:
+        xf = xs[-1] + f(xs[-1]) / t
+    cortes = sorted({x0, xf} | {x for x in xs if x0 < x < xf}
+                    | {x0 + (z - cm["z2"]) / t for cm in c["camadas"] if 0 < (z - cm["z2"]) / t < xf - x0})
+    E = 0.0
+    for a, b in zip(cortes, cortes[1:]):
+        n = max(1, round(N_FATIAS * (b - a) / (xf - x0)))
+        dx = (b - a) / n
+        for i in range(n):
+            x = a + (i + .5) * dx
+            zb = z - (x - x0) * t
+            cm = _cam(c, zb)
+            ph, co = _phi(cm, tipo)
+            dW = (peso_coluna(c, y_terreno(pts, x), zb) + c["q"]) * dx
+            E += dW * math.tan(th - ph) - co * dx / math.cos(th) * math.cos(ph) / math.cos(th - ph)
+    return E
+
+
+def empuxo_max(c, pts, x0, z, tipo):
+    """Maior empuxo entre as retas de ruptura (busca em grade e refino)."""
+    if z + y_terreno(pts, x0) <= 1e-9:
+        return 0.0, None
+    a, b = math.radians(3), math.radians(89)
+    melhor, th = -math.inf, None
+    for n in (44, 10, 10):
+        d = (b - a) / n
+        vs = [(_E(c, pts, x0, z, a + i * d, tipo), a + i * d) for i in range(n + 1)]
+        m = max(vs)
+        if m[0] > melhor:
+            melhor, th = m
+        a, b = max(m[1] - d, math.radians(3)), min(m[1] + d, math.radians(89))
+    return melhor, th
+
+
+def perfil(c, x0, h, tipo, n=40):
+    """E(z), do terreno no plano x0 até a profundidade h: devolve F, M em h e o diagrama por trechos."""
+    z0 = -y_terreno(c["terreno"], x0)
+    zs = [z0 + (h - z0) * i / n for i in range(n + 1)]
+    Es, th = [], None
+    for z in zs:
+        e, t = empuxo_max(c, c["terreno"], x0, z, tipo)
+        Es.append(e)
+        th = t or th
+    # sem tração: onde a coesão daria σ < 0, o empuxo é zero
+    dif = [max(b - a, 0.0) for a, b in zip(Es, Es[1:])]
+    Es = [0.0]
+    for d in dif:
+        Es.append(Es[-1] + d)
+    M = sum((Es[i] + Es[i + 1]) / 2 * (zs[i + 1] - zs[i]) for i in range(n))
+    diag = [(zs[i], (Es[i + 1] - Es[i]) / (zs[i + 1] - zs[i]), zs[i + 1], (Es[i + 1] - Es[i]) / (zs[i + 1] - zs[i])) for i in range(n)]
+    return {"F": Es[-1], "M": M, "diag": diag, "theta": math.degrees(th) if th else None}

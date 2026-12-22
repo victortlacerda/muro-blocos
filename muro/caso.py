@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from . import terreno as T
+
 GAMMA_W = 10.0      # kN/m³, o mesmo do GEO5
 
 
@@ -14,20 +16,31 @@ class ErroCaso(ValueError):
 
 # (chave, quadro do GEO5, rótulo, unidade, explicação, obrigatório)
 CAMPOS = [
-    ("t", "Types of Blocks / Geometry", "Largura do bloco t (Width)", "m", "Largura do bloco, que é a espessura da parede.", True),
-    ("h_bloco", "Types of Blocks / Geometry", "Altura do bloco (Height)", "m", "Altura de uma fiada, já com a junta de argamassa.", True),
+    ("t", "Geometry", "Largura do bloco t (Width)", "m", "Largura do bloco, que é a espessura da parede.", True),
+    ("h_bloco", "Geometry", "Altura do bloco (Height)", "m", "Altura de uma fiada, já com a junta de argamassa.", True),
     ("n_fiadas", "Geometry", "Número de fiadas (Number of blocks)", "–", "Quantidade de blocos na altura. Altura da parede = fiadas × altura do bloco.", True),
-    ("fk", "Geometry", "Resistência característica da alvenaria f_k (Compressive strength of masonry)", "MPa", "Resistência à compressão da alvenaria. Com vazios cheios de graute, a menor entre alvenaria e graute.", True),
+    ("t2", "Geometry", "Largura dos blocos de baixo t2 (Row 2)", "m", "Bloco mais largo nas fiadas de baixo; a sobra fica do lado do aterro. Só nas formas com duas larguras.", False),
+    ("n2", "Geometry", "Fiadas de baixo com a largura t2 (Number)", "–", "Quantas das fiadas, contadas de baixo, usam o bloco t2. Só nas formas com duas larguras.", False),
+    ("fk", "Geometry", "Resistência característica da alvenaria fk (Compressive strength of masonry)", "MPa", "Resistência à compressão da alvenaria. Com vazios cheios de graute, a menor entre alvenaria e graute.", True),
     ("bp", "Geometry", "Ponta da sapata v1 (toe)", "m", "Balanço da sapata na frente do muro.", True),
     ("bt", "Geometry", "Talão da sapata v2 (heel)", "m", "Balanço da sapata para dentro do aterro.", True),
     ("h", "Geometry", "Altura do arranque de concreto h", "m", "Trecho da parede em concreto, entre a sapata e a primeira fiada. Pode ser zero.", True),
     ("hs", "Geometry", "Altura da sapata xx", "m", "Espessura da sapata de concreto armado.", True),
+    ("x1", "Geometry", "Altura da sapata com o dente x1", "m", "Do topo da sapata até o fundo do dente. Só nas formas com dente.", False),
+    ("x2", "Geometry", "Largura do dente x2", "m", "Só nas formas com dente.", False),
+    ("x3", "Geometry", "Distância do dente à ponta do talão x3", "m", "Só nas formas com dente.", False),
     ("gamma_muro", "Material", "Peso específico do muro γ (Unit weight of wall)", "kN/m³", "Um valor só para a parede de blocos com graute e para a sapata, como no GEO5.", True),
-    ("fck", "Material", "Concreto da sapata f_ck", "MPa", "Resistência do concreto (NBR 6118).", True),
-    ("fyk", "Material", "Aço f_yk", "MPa", "Escoamento do aço das barras.", True),
-    ("Es", "Material", "Módulo do aço E_s", "GPa", "Módulo de elasticidade do aço.", True),
+    ("fck", "Material", "Concreto da sapata fck", "MPa", "Resistência do concreto (NBR 6118).", True),
+    ("fyk", "Material", "Aço fyk", "MPa", "Escoamento do aço das barras.", True),
+    ("Es", "Material", "Módulo do aço Es", "GPa", "Módulo de elasticidade do aço.", True),
     ("q", "Surcharge", "Sobrecarga q (Surcharge)", "kPa", "Uniforme, em todo o terreno atrás do muro.", True),
-    ("zw", "Water", "Nível d'água atrás do muro z_w", "m", "Profundidade a partir do topo do muro. Vazio: sem água.", False),
+    ("zw", "Water", "Nível d'água atrás do muro zw", "m", "Profundidade a partir do topo do muro. Vazio: sem água.", False),
+    ("omega", "Terrain", "Inclinação do talude ω", "°", "Inclinação do primeiro talude atrás do muro.", False),
+    ("h_omega", "Terrain", "Altura do talude h", "m", "Altura que o talude sobe ou desce.", False),
+    ("terreno_a", "Terrain", "Trecho horizontal antes do talude a", "m", "Medido a partir da face de trás do muro.", False),
+    ("berma_b", "Terrain", "Largura da berma b", "m", "Patamar entre os dois taludes.", False),
+    ("omega2", "Terrain", "Inclinação do segundo talude ω2", "°", "Talude depois da berma.", False),
+    ("h_omega2", "Terrain", "Altura do segundo talude h2", "m", "Altura depois da berma.", False),
     ("psi", "Foundation", "Ângulo de atrito base-solo ψ (Angle of friction base-soil)", "°", "Atrito entre a sapata e o solo de fundação.", True),
     ("a", "Foundation", "Adesão base-solo a (Cohesion base-soil)", "kPa", "Coesão no contato da base com o solo.", True),
     ("D", "Front face resistance", "Altura de solo na frente D (Soil thickness)", "m", "Medida da base da sapata até o terreno na frente. Só entra se a resistência na frente for considerada.", False),
@@ -36,10 +49,10 @@ CAMPOS = [
     ("FS_desl", "Settings", "FS mínimo ao deslizamento (Safety factor for sliding resistance)", "–", "Força resistente / força atuante na base.", True),
     ("FS_base", "Settings", "FS mínimo da capacidade de carga (Safety factor for bearing capacity)", "–", "R / tensão na base.", False),
     ("e_max", "Settings", "Excentricidade máxima e/B (Maximum allowable eccentricity)", "–", "Limite da excentricidade da resultante, em fração da largura da base.", True),
-    ("gamma_f", "Dimensioning", "Coeficiente de majoração γ_f (Design coefficient)", "–", "Multiplica os esforços de empuxo no dimensionamento.", True),
-    ("gamma_M", "Settings", "Coeficiente da alvenaria γ_M", "–", "Divide f_k. O GEO5 usa 1,8 na verificação pela EN 1996-1-1.", True),
-    ("gamma_c", "Settings", "Coeficiente do concreto γ_c", "–", "Divide f_ck (NBR 6118).", True),
-    ("gamma_s", "Settings", "Coeficiente do aço γ_s", "–", "Divide f_yk (NBR 6118).", True),
+    ("gamma_f", "Dimensioning", "Coeficiente de majoração γf (Design coefficient)", "–", "Multiplica os esforços de empuxo no dimensionamento.", True),
+    ("gamma_M", "Settings", "Coeficiente da alvenaria γM", "–", "Divide fk. O GEO5 usa 1,8 na verificação pela EN 1996-1-1.", True),
+    ("gamma_c", "Settings", "Coeficiente do concreto γc", "–", "Divide fck (NBR 6118).", True),
+    ("gamma_s", "Settings", "Coeficiente do aço γs", "–", "Divide fyk (NBR 6118).", True),
     ("phi_v", "Dimensioning", "Barra vertical da parede ϕ (Profile)", "mm", "Diâmetro das barras na face do aterro.", True),
     ("s_v", "Dimensioning", "Espaçamento das barras verticais", "m", "Normalmente múltiplo do módulo dos vazios do bloco.", True),
     ("c_v", "Dimensioning", "Cobrimento da barra vertical (Cover)", "m", "Da face do aterro até a face da barra.", True),
@@ -50,7 +63,16 @@ CAMPOS = [
 CAMADA = [("nome", "Camada", ""), ("espessura", "Espessura", "m"), ("gamma", "γ (Unit weight)", "kN/m³"),
           ("gamma_sat", "γsat (Saturated unit weight)", "kN/m³"), ("phi", "φ' (Angle of internal friction)", "°"),
           ("c", "c' (Cohesion of soil)", "kPa"), ("E", "E", "MPa"), ("nu", "ν (Poisson's ratio)", "–")]
+FORMAS = {"simples": "parede de uma largura, sem dente", "dente": "parede de uma largura, com dente na sapata",
+          "dois": "duas larguras de bloco, sem dente", "dois_dente": "duas larguras de bloco, com dente na sapata"}
+# campos que só valem para algumas escolhas: campo -> (opção, valores)
+QUANDO = {**{k: ("forma", ["dois", "dois_dente"]) for k in ("t2", "n2")},
+          **{k: ("forma", ["dente", "dois_dente"]) for k in ("x1", "x2", "x3")},
+          **{k: ("terreno_tipo", T.usa(k)) for k in ("omega", "h_omega", "terreno_a", "berma_b", "omega2", "h_omega2")},
+          "terreno_pts": ("terreno_tipo", [T.POLIGONAL]), "D": ("frente", ["repouso", "passivo"])}
 OPCOES = {
+    "forma": ("Geometry", "Forma do muro", FORMAS),
+    "terreno_tipo": ("Terrain", "Terreno atrás do muro", {t: d for t, (_, d) in T.TIPOS.items()}),
     "empuxo": ("Stage settings", "Empuxo sobre o muro (Pressure acting on the wall)",
                {"ativo": "ativo: o muro pode se deslocar (active pressure)",
                 "repouso": "em repouso: o muro não se desloca (pressure at rest)"}),
@@ -76,27 +98,46 @@ def _n(d, k, onde, obrig=True):
 
 def normalizar(d):
     c = {"nome": str(d.get("nome") or "Muro de blocos")}
-    for k, _, rot, _, _, obrig in CAMPOS:
-        c[k] = _n(d, k, rot, obrig)
+    d = {"forma": "simples", "terreno_tipo": T.HORIZONTAL, **d}
     for k, (_, rot, ops) in OPCOES.items():
         if d.get(k) not in ops:
             raise ErroCaso(f"{rot}: escolha uma opção")
         c[k] = d[k]
-    if c["n_fiadas"] != int(c["n_fiadas"]) or c["n_fiadas"] < 1:
-        raise ErroCaso("Número de fiadas: use um número inteiro a partir de 1")
-    c["n_fiadas"] = int(c["n_fiadas"])
-    nulos = {"q", "a", "h", "bp", "bt", "D", "zw", "psi"}
-    for k, _, rot, *_ in CAMPOS:
+    nulos = {"q", "a", "h", "bp", "bt", "zw", "psi", "x3", "terreno_a", "berma_b"}
+    for k, _, rot, _, _, obrig in CAMPOS:
+        if k in QUANDO:
+            op, vals = QUANDO[k]
+            c[k] = _n(d, k, rot, True) if c[op] in vals else None
+        else:
+            c[k] = _n(d, k, rot, obrig)
         if c[k] is not None and (c[k] < 0 or (c[k] == 0 and k not in nulos)):
             raise ErroCaso(f"{rot}: tem de ser positivo")
+    for k in ("n_fiadas", "n2"):
+        if c[k] is not None:
+            if c[k] != int(c[k]):
+                raise ErroCaso("O número de fiadas tem de ser inteiro")
+            c[k] = int(c[k])
     if c["R"] is not None and c["FS_base"] is None:
         raise ErroCaso("FS mínimo da capacidade de carga: falta preencher (R foi informada)")
-    if c["frente"] != "nenhuma" and not c["D"]:
-        raise ErroCaso("Altura de solo na frente D: falta preencher (a resistência na frente foi considerada)")
-    c["Hb"] = c["n_fiadas"] * c["h_bloco"]
-    c["Hp"] = c["Hb"] + c["h"]            # altura da parede até a sapata
-    c["H"] = c["Hp"] + c["hs"]
-    c["B"] = c["bp"] + c["t"] + c["bt"]
+    c["terreno_pts"] = str(d.get("terreno_pts") or "")
+    er = T.erros(c)
+    if er:
+        raise ErroCaso(er[0][0].upper() + er[0][1:])
+    if any(c[k] and c[k] >= 85 for k in ("omega", "omega2")):
+        raise ErroCaso("Terreno: a inclinação do talude tem de ser menor que 85°")
+    c["Hb"] = round(c["n_fiadas"] * c["h_bloco"], 6)
+    c["Hp"] = round(c["Hb"] + c["h"], 6)           # altura da parede até a sapata
+    c["H"] = round(c["Hp"] + c["hs"], 6)
+    if c["n2"] is not None and (c["n2"] >= c["n_fiadas"] or c["t2"] <= c["t"]):
+        raise ErroCaso("Forma com duas larguras: t2 tem de ser maior que t, e as fiadas de baixo, menos que o total")
+    c["tb"] = c["t2"] or c["t"]                    # largura no pé da parede
+    c["B"] = round(c["bp"] + c["tb"] + c["bt"], 6)
+    if c["x1"] is not None and (c["x1"] <= c["hs"] or c["x2"] + c["x3"] > c["B"]):
+        raise ErroCaso("Dente: x1 tem de ser maior que a altura da sapata, e x2 + x3 têm de caber na base")
+    c["dente"] = round(c["x1"] - c["hs"], 6) if c["x1"] else 0.0
+    # terreno: poligonal a partir da face de trás do topo do muro, y para cima
+    c["terreno"] = [(0.0, 0.0)] + [tuple(q) for q in T.perfil(c, 0.0, 60 * c["H"])]
+    c["plano"] = c["terreno_tipo"] == T.HORIZONTAL
     c["d_v"] = c["t"] - c["c_v"] - c["phi_v"] / 2000
     c["d_s"] = c["hs"] - c["c_s"] - c["phi_s"] / 2000
     if c["d_v"] <= 0 or c["d_s"] <= 0:
@@ -116,8 +157,8 @@ def normalizar(d):
         cams.append(x)
     if len({x["nome"] for x in cams}) < len(cams):
         raise ErroCaso("Cada camada precisa de um nome diferente")
-    if z < c["H"] - 1e-9:
-        raise ErroCaso(f"As camadas somam {z:.2f} m e o muro tem {c['H']:.2f} m: complete o perfil até a base ou abaixo")
+    if z < c["H"] + c["dente"] - 1e-9:
+        raise ErroCaso(f"As camadas somam {z:.2f} m e o muro tem {c['H'] + c['dente']:.2f} m: complete o perfil até a base ou abaixo")
     c["camadas"] = cams
     return c
 

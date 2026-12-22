@@ -11,12 +11,21 @@ input,select{font:inherit;padding:4px 6px;border:1px solid #9ca3af;border-radius
 th{background:#f3f4f6}#camadas input{width:90px}#camadas td:first-child input{width:170px}
 button{font:inherit;padding:7px 14px;margin:0 8px 8px 0;cursor:pointer;border:1px solid #6b7280;border-radius:4px;background:#fff}
 button.p{background:#1d4ed8;color:#fff;border-color:#1d4ed8}.ok{color:#047857;font-weight:600}.nok{color:#b91c1c;font-weight:600}
+.figuras{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.figuras button,.terrenos button{padding:4px;margin:0;line-height:0;border:2px solid #d1d5db}
+.terrenos{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.figuras button.ativa,.terrenos button.ativa{border-color:#1d4ed8;background:#dbeafe}
+.terreno-nome{color:#374151}.figura{grid-column:1/-1}.figura select{width:auto;max-width:100%}
+#tela3d{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}canvas{width:100%;height:auto;border:1px solid #d1d5db;border-radius:4px;touch-action:none;cursor:grab}
+#grupos label{margin-right:16px}[hidden]{display:none!important}
 pre{background:#f3f4f6;padding:10px;white-space:pre-wrap}
 </style></head><body>
 <h1>Muro de blocos</h1>
 <p>Muro de arrimo de blocos armados sobre sapata de concreto. O nome entre parênteses é o do campo no GEO5 Masonry Wall.</p>
 <p><button id="abrir">Abrir entrada</button><button id="salvar">Salvar entrada</button><input type="file" id="arq" accept=".json" hidden></p>
 <div class="campo"><label for="nome">Nome do projeto</label><input id="nome" style="width:320px"></div>
+<h2>Vista 3D</h2>
+<div id="tela3d"><canvas id="v3d" width="1000" height="520" tabindex="0" aria-label="Vista 3D do muro"></canvas>
+<div id="grupos"></div><p id="erro3d" class="nok" aria-live="polite"></p>
+<p>Arraste para girar e use a roda para aproximar. O aterro aparece cortado, para mostrar a parede. Marque Armadura para ver as barras. O comprimento do bloco é só ilustrativo.</p></div>
 <div id="quadros"></div>
 <h2>Camadas do solo (Soils / Profile)</h2>
 <p>De cima para baixo, a partir do topo do muro. E e ν só levam o perfil ao GEO5; o muro não depende deles.</p>
@@ -26,4 +35,4 @@ pre{background:#f3f4f6;padding:10px;white-space:pre-wrap}
 <button id="calc" class="p">Calcular</button><button id="mem">Gerar memória sem o GEO5</button><button id="geo">Conferir no GEO5 e gerar memória</button>
 <p>Durante a conferência, o GEO5 abre na tela e trabalha sozinho: não mexa nas janelas dele.</p>
 <div id="saida" aria-live="polite"></div>
-<script src="app.js"></script></body></html>
+<script src="terrenos.js"></script><script src="vista3d.js"></script><script src="app.js"></script></body></html>

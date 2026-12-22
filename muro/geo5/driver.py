@@ -155,6 +155,19 @@ class Geo5:
         except Exception:  # noqa: BLE001
             pass
 
+    def _foco(self, espera=120):
+        """set_focus falha enquanto o Windows está com a tela bloqueada ou num pedido de permissão: espera voltar."""
+        t0 = time.time()
+        while True:
+            try:
+                return self.main.set_focus()
+            except RuntimeError as e:
+                if "active desktop" not in str(e):
+                    raise
+                if time.time() - t0 > espera:
+                    raise ErroGeo5("A tela do Windows está bloqueada: desbloqueie e rode de novo.") from None
+                time.sleep(3)
+
     def _teclas(self, seq, pausa=0.6, espera=15):
         def livre():
             self._restaurar()
@@ -165,7 +178,7 @@ class Geo5:
             if not self.main.is_enabled():
                 raise ErroGeo5(f"Janela do GEO5 bloqueada por outro quadro: {self._modais()}")
         livre()
-        self.main.set_focus()
+        self._foco()
         time.sleep(0.3)
         for k, s in enumerate(seq):
             if k:
