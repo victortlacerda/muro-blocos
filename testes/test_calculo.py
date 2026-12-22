@@ -6,7 +6,7 @@ sys.path.insert(0, str(R))
 from muro import terreno as TER
 from muro import calculo as K, caso as C, cunha as Q
 
-BASE = C.ler(R / "exemplos/exemplo_generico.json")
+BASE = C.ler(R / "testes/caso_base.json")
 
 
 def caso(**k):

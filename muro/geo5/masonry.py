@@ -390,11 +390,11 @@ def conferir(c, r, destino, pasta_exe=None, log=print):
             t.quadro("Geometry")
             foto("geometria")
             analises(t, c, foto)
-            arq = g.exportar_relatorio(destino / "masonry_wall_relatorio.txt")
             try:
                 g.salvar_como(destino / "masonry_wall.grm")
             except Exception as e:  # noqa: BLE001
                 log(f"  (projeto do Masonry Wall não salvo: {e})")
+            arq = g.exportar_relatorio(destino / "masonry_wall_relatorio.txt")
         except Exception:
             foto("erro")
             for i, w in enumerate(w for w in g.app.windows() if w.is_visible() and w.handle != g.main.handle and w.class_name() != "TApplication"):
