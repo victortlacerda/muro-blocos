@@ -4,7 +4,9 @@ from pathlib import Path
 R = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(R))
 from muro import calculo as K, caso as C
-from muro.geo5 import masonry as M
+from muro.geo5 import masonry as M, trava
+
+trava.ESPERA = 6 * 3600     # a bateria pode esperar bastante pela vez
 
 CASOS = {
     "degrau_dente_berma": dict(forma="dois_dente", t2=.43, n2=4, x1=.7, x2=.3, x3=.3, h=.2, n_fiadas=11, bt=1.8, terreno_tipo="berma",
