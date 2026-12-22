@@ -97,13 +97,17 @@ def montar(c, r, figs, geo=None):
           [[k, br(w), br(x, 3), br(w * x)] for k, w, x in e["pesos"]]
           + ([["Subpressão", br(-e["U"]), br(2 * c["B"] / 3, 3), br(-e["M_U"])]] if e["U"] else []),
           titulo="Cargas verticais por metro de muro")
+    if e["Fv"]:
+        d.p("O braço da componente vertical é o equivalente: o momento das forças no plano inclinado do talão, menos o da terra já "
+            "contada, dividido pela componente. Por isso ele pode cair fora da sapata.")
     d.p("A sobrecarga sobre o talão ajuda a estabilidade, por isso não conta no tombamento nem no deslizamento.")
     if c["frente"] != "nenhuma":
         d.p(f"Resistência na frente do muro: {br(e['Pf'])} kN/m, com momento de {br(e['Mf'])} kN·m/m em relação à ponta.")
     d.h(2, "Tombamento")
     d.eq(rf"FS = \frac{{M_{{res}}}}{{M_{{tomb}}}} = \frac{{{n(e['M_res'])}}}{{{n(e['M_tomb'])}}} = {n(e['FS_tomb'])}")
     d.h(2, "Deslizamento na base")
-    d.eq(rf"H_{{res}} = N\tan\psi + a(B - 2|e|) + P_f = {n(e['N'])}\tan {n(c['psi'], 1)}^\circ + {n(c['a'])} \cdot {n(e['larg_desl'], 3)} + "
+    d.eq(r"H_{res} = N\tan\psi + a(B - 2|e|) + P_f")
+    d.eq(rf"H_{{res}} = {n(e['N'])}\tan {n(c['psi'], 1)}^\circ + {n(c['a'])} \cdot {n(e['larg_desl'], 3)} + "
          rf"{n(e['Pf'])} = {n(e['H_res'])}\ \mathrm{{kN/m}}")
     d.eq(rf"FS = \frac{{H_{{res}}}}{{E}} = \frac{{{n(e['H_res'])}}}{{{n(emp['F'])}}} = {n(e['FS_desl'])}")
     if c["a"]:
@@ -112,9 +116,8 @@ def montar(c, r, figs, geo=None):
         d.p("O dente da sapata entra só com o peso. A resistência extra que ele dá ao deslizamento não é contada.")
     d.h(2, "Tensão na base")
     b = e["base"]
-    d.eq(rf"x = \frac{{M_{{res}} - M_{{tomb}}}}{{N}} = {n(b['x'], 3)}\ \mathrm{{m}}, \quad e = \frac{{B}}{{2}} - x = "
-         rf"{n(b['e'], 3)}\ \mathrm{{m}}, \quad \sigma = \frac{{N}}{{B - 2|e|}} = \frac{{{n(b['N'])}}}{{{n(b['larg'], 3)}}} = "
-         rf"{n(b['sigma'])}\ \mathrm{{kPa}}")
+    d.eq(rf"x = \frac{{M_{{res}} - M_{{tomb}}}}{{N}} = {n(b['x'], 3)}\ \mathrm{{m}}, \quad e = \frac{{B}}{{2}} - x = {n(b['e'], 3)}\ \mathrm{{m}}")
+    d.eq(rf"\sigma = \frac{{N}}{{B - 2|e|}} = \frac{{{n(b['N'])}}}{{{n(b['larg'], 3)}}} = {n(b['sigma'])}\ \mathrm{{kPa}}")
     d.p(f"O caso mais desfavorável é {b['nome']}. A maior excentricidade relativa é e/B = {br(e['e_rel'], 3)}.")
     if e["FS_base"]:
         d.eq(rf"FS = \frac{{R}}{{\sigma}} = \frac{{{n(c['R'])}}}{{{n(b['sigma'])}}} = {n(e['FS_base'])}")
