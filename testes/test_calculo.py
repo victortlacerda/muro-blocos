@@ -122,6 +122,14 @@ class T(unittest.TestCase):
         with self.assertRaises(C.ErroCaso):
             caso(terreno_tipo="inclinado", ter_s=1.2)
 
+    def test_empuxo_inclinado_contra_rankine(self):
+        """Talude contínuo: com δ = β, a cunha dá Rankine, e o δ achado pelo programa é o próprio β."""
+        s = 1 / math.tan(math.radians(20)); c = caso(terreno_tipo="inclinado", ter_s=s, q=0)
+        cb, cf = math.cos(math.radians(20)), math.cos(math.radians(32)); r = math.sqrt(cb ** 2 - cf ** 2)
+        e = K.estabilidade(c); h = 2.8 + 1.3 / s
+        self.assertAlmostEqual(e["delta"], 20, 2)
+        self.assertAlmostEqual(e["empuxo"]["F"] / (18 * h * h / 2 * cb ** 2 * (cb - r) / (cb + r)), 1, 3)
+
     def test_campos_vazios_viram_erro(self):
         for k in ("fk", "psi", "gamma_M"):
             with self.assertRaises(C.ErroCaso):

@@ -82,8 +82,13 @@ class Empuxo:
     """Empuxo no plano vertical em x0 (medido da face de trás do topo do muro) até a profundidade hmax. Terreno
     horizontal: Rankine exato. Outros terrenos: método da cunha (cunha.py)."""
 
-    def __init__(self, c, x0, hmax):
-        self.c, self.p = c, None if c["plano"] else cunha.perfil({**c, "terreno": c["terreno_empuxo"]}, x0, hmax, c["empuxo"])
+    def __init__(self, c, x0, hmax, inclinado=False):
+        """inclinado: empuxo ativo com a inclinação média do terreno (plano dentro do solo, no talão)."""
+        self.c, self.p, self.td = c, None, 0.0
+        if not c["plano"]:
+            ce = {**c, "terreno": c["terreno_empuxo"]}
+            self.td = cunha.inclinacao(ce, x0, hmax) if inclinado and c["empuxo"] == "ativo" else 0.0
+            self.p = cunha.perfil(ce, x0, hmax, c["empuxo"], td=self.td)
 
     def ate(self, h):
         if self.p is None:
@@ -150,9 +155,11 @@ def pesos_muro(c):
 
 def estabilidade(c):
     H, B = c["H"], c["B"]
-    emp = Empuxo(c, B - c["bp"] - c["t"], H)
+    emp = Empuxo(c, B - c["bp"] - c["t"], H, inclinado=c["bt"] > 0)
     e = emp.ate(H)
-    pesos = pesos_muro(c)
+    pesos, Fv = pesos_muro(c), emp.td * e["F_solo"]
+    if Fv:
+        pesos.append(("Componente vertical do empuxo", Fv, B))
     U = GAMMA_W * max(H - _zw(c), 0.0) * B / 2 if c["subpressao"] == "sim" else 0.0
     M_U = U * 2 * B / 3                       # triangular, máxima no talão
     Pf = Mf = 0.0
@@ -181,7 +188,7 @@ def estabilidade(c):
     pior = max(casos, key=lambda k: k["sigma"])
     e_rel = max(abs(k["e"]) for k in casos) / B
     H_res = N * math.tan(math.radians(c["psi"])) + c["a"] * B + Pf
-    r = {"empuxo": e, "diagrama": emp.diagrama(H), "theta": emp.p["theta"] if emp.p else None, "pesos": pesos, "U": U, "M_U": M_U, "Pf": Pf, "Mf": Mf, "N": N, "M_res": M_res, "M_tomb": M_tomb,
+    r = {"empuxo": e, "diagrama": emp.diagrama(H), "theta": emp.p["theta"] if emp.p else None, "pesos": pesos, "Fv": Fv, "delta": math.degrees(math.atan(emp.td)), "U": U, "M_U": M_U, "Pf": Pf, "Mf": Mf, "N": N, "M_res": M_res, "M_tomb": M_tomb,
          "FS_tomb": M_res / M_tomb if M_tomb else math.inf, "H_res": H_res,
          "FS_desl": H_res / e["F"] if e["F"] else math.inf, "casos_base": casos, "base": pior, "e_rel": e_rel,
          "FS_base": c["R"] / pior["sigma"] if c["R"] else None}
@@ -345,6 +352,7 @@ def sapata(c, est):
                 V, M = _integra(lambda s: tens(L - s) - peso, L)
             else:
                 V, M = _integra(lambda s: W(s) + peso + cb["Q"] / L - tens(B - L + s), L)
+                V, M = V + est["Fv"], M + est["Fv"] * L          # componente vertical do empuxo, na ponta do talão
             if pior is None or M > pior[1]:
                 pior = (V, M, cb["nome"])
         V, M = max(pior[0], 0.0), max(pior[1], 0.0)

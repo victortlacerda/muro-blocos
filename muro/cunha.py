@@ -1,10 +1,11 @@
 """Empuxo com terreno qualquer atrás do muro: método da cunha (Coulomb), por equilíbrio de fatias verticais.
 
 Terreno: poligonal [(x, y)], x a partir da face de trás do muro, y para cima a partir do topo do muro; depois do último
-ponto o terreno segue horizontal. O plano do empuxo é vertical, em x0, sem atrito. Para cada profundidade z do plano, a
+ponto o terreno segue horizontal. O plano do empuxo é vertical, em x0, e o empuxo age com inclinação δ (zero no terreno
+horizontal; num terreno que sobe, a inclinação média do terreno em cima da cunha, como em Rankine). Para cada profundidade z do plano, a
 superfície de ruptura é a reta que dá o maior empuxo. Por fatia, com forças horizontais entre as fatias:
 
-    dE = (dW + q·dx − u·dl·cosθ)·tan(θ − φ) − c·dl·cosφ/cos(θ − φ)      (parcela efetiva do solo)
+    dE = [(dW + q·dx − u·dl·cosθ)·tan(θ − φ) − c·dl·cosφ/cos(θ − φ)] / [1 + tanδ·tan(θ − φ)]   (horizontal, solo)
 
 Com terreno horizontal e uma camada, dá o empuxo de Rankine. O diagrama sai da derivada do empuxo: σ(z) = dE/dz, e
 o momento na profundidade h é a integral de E(z) de 0 a h."""
@@ -59,8 +60,8 @@ def _cam(c, z):
     return c["camadas"][-1]
 
 
-def _E(c, pts, x0, z, th, tipo):
-    """Empuxo efetivo horizontal da cunha com a reta em θ a partir do ponto (x0, z)."""
+def _saida(pts, x0, z, th):
+    """Vértices do terreno a partir de x0 e a abscissa em que a reta de ruptura sai nele."""
     t = math.tan(th)
     # onde a reta sai no terreno (num degrau, ela sai pela face vertical)
     fim = [(x0, y_terreno(pts, x0))] + [p for p in pts if p[0] > x0]
@@ -72,7 +73,13 @@ def _E(c, pts, x0, z, th, tipo):
             break
     if xf is None:
         xf = fim[-1][0] + f(fim[-1]) / t
-    xs = [p[0] for p in fim]
+    return [p[0] for p in fim], xf
+
+
+def _E(c, pts, x0, z, th, tipo, td=0.0):
+    """Empuxo efetivo horizontal da cunha com a reta em θ a partir do ponto (x0, z); td = tan δ."""
+    t = math.tan(th)
+    xs, xf = _saida(pts, x0, z, th)
     cortes = sorted({x0, xf} | {x for x in xs if x0 < x < xf}
                     | {x0 + (z - cm["z2"]) / t for cm in c["camadas"] if 0 < (z - cm["z2"]) / t < xf - x0})
     E = 0.0
@@ -85,11 +92,12 @@ def _E(c, pts, x0, z, th, tipo):
             cm = _cam(c, zb)
             ph, co = _phi(cm, tipo)
             dW = (peso_coluna(c, y_terreno(pts, x), zb) + c["q"]) * dx
-            E += dW * math.tan(th - ph) - co * dx / math.cos(th) * math.cos(ph) / math.cos(th - ph)
+            E += ((dW * math.tan(th - ph) - co * dx / math.cos(th) * math.cos(ph) / math.cos(th - ph))
+                  / (1 + td * math.tan(th - ph)))
     return E
 
 
-def empuxo_max(c, pts, x0, z, tipo):
+def empuxo_max(c, pts, x0, z, tipo, td=0.0):
     """Maior empuxo entre as retas de ruptura (busca em grade e refino)."""
     if z + y_terreno(pts, x0) <= 1e-9:
         return 0.0, None
@@ -97,7 +105,7 @@ def empuxo_max(c, pts, x0, z, tipo):
     melhor, th = -math.inf, None
     for n in (44, 10, 10):
         d = (b - a) / n
-        vs = [(_E(c, pts, x0, z, a + i * d, tipo), a + i * d) for i in range(n + 1)]
+        vs = [(_E(c, pts, x0, z, a + i * d, tipo, td), a + i * d) for i in range(n + 1)]
         m = max(vs)
         if m[0] > melhor:
             melhor, th = m
@@ -105,13 +113,29 @@ def empuxo_max(c, pts, x0, z, tipo):
     return melhor, th
 
 
-def perfil(c, x0, h, tipo, n=40):
+def inclinacao(c, x0, h):
+    """tan δ do empuxo ativo no plano x0: inclinação do terreno entre o plano e a saída da cunha crítica."""
+    pts, td = c["terreno"], 0.0
+    lim = math.tan(math.radians(min(cm["phi"] for cm in c["camadas"] if cm["z1"] < h)))
+    for _ in range(4):
+        th = empuxo_max(c, pts, x0, h, "ativo", td)[1]
+        if th is None:
+            return 0.0
+        xf = _saida(pts, x0, h, th)[1]
+        novo = min(max((y_terreno(pts, xf) - y_terreno(pts, x0)) / (xf - x0), 0.0), lim)
+        if abs(novo - td) < 1e-3:
+            return novo
+        td = novo
+    return td
+
+
+def perfil(c, x0, h, tipo, n=40, td=0.0):
     """E(z), do terreno no plano x0 até a profundidade h: devolve F, M em h e o diagrama por trechos."""
     z0 = -y_terreno(c["terreno"], x0)
     zs = [z0 + (h - z0) * i / n for i in range(n + 1)]
     Es, th = [], None
     for z in zs:
-        e, t = empuxo_max(c, c["terreno"], x0, z, tipo)
+        e, t = empuxo_max(c, c["terreno"], x0, z, tipo, td)
         Es.append(e)
         th = t or th
     # sem tração: onde a coesão daria σ < 0, o empuxo é zero
@@ -121,4 +145,4 @@ def perfil(c, x0, h, tipo, n=40):
         Es.append(Es[-1] + d)
     M = sum((Es[i] + Es[i + 1]) / 2 * (zs[i + 1] - zs[i]) for i in range(n))
     diag = [(zs[i], (Es[i + 1] - Es[i]) / (zs[i + 1] - zs[i]), zs[i + 1], (Es[i + 1] - Es[i]) / (zs[i + 1] - zs[i])) for i in range(n)]
-    return {"F": Es[-1], "M": M, "diag": diag, "theta": math.degrees(th) if th else None}
+    return {"F": Es[-1], "M": M, "diag": diag, "theta": math.degrees(th) if th else None, "td": td}

@@ -57,17 +57,20 @@ def montar(c, r, figs, geo=None):
           legenda="E e ν só servem para levar o perfil ao GEO5. O cálculo do muro não depende deles.")
 
     d.h(1, "Empuxo de terra")
-    d.p(f"O empuxo é calculado no plano vertical que passa pela extremidade do talão, sem atrito nesse plano. A terra "
+    d.p(f"O empuxo é calculado no plano vertical que passa pela extremidade do talão. A terra "
         f"sobre o talão entra como peso do muro. Terreno: {T.descricao(c)}.")
     if not c["plano"]:
         d.p("Como o terreno não é horizontal, vale o método da cunha de Coulomb: a cunha é dividida em fatias verticais e, "
             "para cada profundidade, procura-se a inclinação θ da superfície de ruptura que dá o maior empuxo.")
         d.eq(r"E = \max_{\theta} \sum \left[(\Delta W + q\,\Delta x)\tan(\theta - \varphi') - "
-             r"c'\,\Delta l\,\frac{\cos\varphi'}{\cos(\theta - \varphi')}\right], \quad \sigma' = \frac{dE}{dz}")
+             r"c'\,\Delta l\,\frac{\cos\varphi'}{\cos(\theta - \varphi')}\right] \frac{1}{1 + \tan\delta\,\tan(\theta - \varphi')}, \quad \sigma' = \frac{dE}{dz}")
         if c["empuxo"] == "repouso":
             d.p("O empuxo em repouso é o da cunha, sem coesão, multiplicado por K0/Ka = 1 + sen φ' de cada camada.")
         if c["terreno_empuxo"] != c["terreno"]:
             d.p("O degrau do terreno não alivia o empuxo no cálculo: a outra parede pode empurrar o solo entre as duas.")
+        if e["Fv"]:
+            d.p(f"E é a parcela horizontal. O empuxo tem a inclinação média do terreno em cima da cunha crítica, δ = {br(e['delta'], 1)}°, "
+                "e a componente vertical E tan δ age na extremidade do talão. Na parede, o empuxo é horizontal.")
         if e["theta"]:
             d.p(f"Na base da sapata, a superfície crítica tem θ = {br(e['theta'], 1)}°.")
     elif c["empuxo"] == "ativo":
