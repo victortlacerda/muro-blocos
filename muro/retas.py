@@ -41,13 +41,20 @@ class Atras:
         self.terreno = c["terreno_pts"]
         t = self.terreno                           # pontos (x, z); o último trecho continua sem fim
         self.trechos, self.degraus = [], []        # degraus: paredes que descem, (x, z da borda, nº do trecho seguinte)
+        ant = None                                 # None logo depois de um degrau: aí o trecho é outra reta
         for a, b in zip(t, t[1:]):
             if b[0] - a[0] > 1e-9:
-                self.trechos.append((a[0], a[1], (a[1] - b[1]) / (b[0] - a[0])))
+                m = (a[1] - b[1]) / (b[0] - a[0])
+                if self.trechos and ant is not None and abs(m - self.trechos[-1][2]) < 1e-6:
+                    continue                       # ponto alinhado com o trecho anterior: é a mesma reta
+                self.trechos.append((a[0], a[1], m))
+                ant = m
             elif b[1] > a[1] + 1e-9:
                 self.degraus.append((a[0], a[1], len(self.trechos)))
+                ant = None
             elif b[1] < a[1] - 1e-9:               # parede que sobe: talude quase vertical
                 self.trechos.append((a[0], a[1], 1e4))
+                ant = None
         self.beta = math.atan(self.trechos[0][2])
 
     def z_terreno(self, x):

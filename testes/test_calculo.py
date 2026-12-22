@@ -139,6 +139,13 @@ class T(unittest.TestCase):
         e = K.estabilidade(c)                    # sem a sobrecarga sobre o talão; o GEO5, com ela, deu FS 1,38 e 4,00
         self.assertEqual(e["metodo"], "retas"); self.assertLess(e["FS_desl"], 1.38); self.assertLess(e["FS_tomb"], 4.0)
 
+    def test_pontos_alinhados_nao_mudam_o_empuxo(self):
+        """Um ponto a mais no meio de uma reta do terreno não pode mudar o resultado."""
+        r = [K.retas.talao(c, c["terreno_empuxo"]) for c in (caso(terreno_tipo="pontos", terreno_pts=p) for p in (
+            "1 0,5; 2 0,5; 4 1; 8 1", "0,5 0,25; 1 0,5; 1,5 0,5; 2 0,5; 3 0,75; 4 1; 6 1; 8 1"))]
+        for k in ("F", "M", "Fv", "Mv"):
+            self.assertAlmostEqual(r[0][k], r[1][k], 6)
+
     def test_descida_que_termina_sobre_o_talao(self):
         """A terra mais alta sobre o talão conta: δ < 0 e E maior que o de um terreno todo rebaixado."""
         e = K.estabilidade(caso(terreno_tipo="desce", ter_d=.8, ter_s=1.6))
