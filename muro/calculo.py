@@ -239,6 +239,8 @@ def _acoes_parede(c, emps, h, t):
 
 
 def _empuxos_parede(c):
+    if c["empuxo_parede"] == "repouso":
+        c = {**c, "empuxo": "repouso"}
     return {False: Empuxo(c, 0.0, c["Hp"]), True: Empuxo(c, c["t2"] - c["t"], c["Hp"]) if c["n2"] else None}
 
 
@@ -259,7 +261,7 @@ def juntas(c, emps):
         r = resistencia_flexao(c, N, t)
         d = t - (c["t"] - c["d_v"])
         rho = r["As"] / d
-        fvd = min(0.35 + 17.5 * rho, 0.7) * 1000 / c["gamma_M"]
+        fvd = min(c["fvk"] + 17.5 * rho, 0.7) * 1000 / c["gamma_M"]
         out.append({"j": j, "h": h, "t": t, "d": d, "N": N, "M": M, "dM": dM, "V": V, "esbeltez": esb, "M2": M2, "Md": Md,
                     "Vd": Vd, "rho": rho, "fvd": fvd, "V_Rd": fvd * d, **r, "ok_M": Md <= r["M_Rd"], "ok_V": Vd <= fvd * d})
     return out

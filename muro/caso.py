@@ -19,9 +19,10 @@ CAMPOS = [
     ("t", "Geometry", "Largura do bloco t (Width)", "m", "Largura do bloco, que é a espessura da parede.", True),
     ("h_bloco", "Geometry", "Altura do bloco (Height)", "m", "Altura de uma fiada, já com a junta de argamassa.", True),
     ("n_fiadas", "Geometry", "Número de fiadas (Number of blocks)", "–", "Quantidade de blocos na altura. Altura da parede = fiadas × altura do bloco.", True),
-    ("t2", "Geometry", "Largura dos blocos de baixo t2 (Row 2)", "m", "Bloco mais largo nas fiadas de baixo; a sobra fica do lado do aterro. Só nas formas com duas larguras.", False),
+    ("t2", "Geometry", "Largura dos blocos de baixo t2 (Row 2)", "m", "Largura total. No GEO5 são dois blocos lado a lado: um de largura t e outro que completa t2.", False),
     ("n2", "Geometry", "Fiadas de baixo com a largura t2 (Number)", "–", "Quantas das fiadas, contadas de baixo, usam o bloco t2. Só nas formas com duas larguras.", False),
     ("fk", "Geometry", "Resistência característica da alvenaria fk (Compressive strength of masonry)", "MPa", "Resistência à compressão da alvenaria. Com vazios cheios de graute, a menor entre alvenaria e graute.", True),
+    ("fvk", "Geometry", "Resistência característica ao cisalhamento da alvenaria fvk (Characteristic shear strength)", "MPa", "Sem a parcela da armadura, que o programa soma.", True),
     ("bp", "Geometry", "Ponta da sapata v1 (toe)", "m", "Balanço da sapata na frente do muro.", True),
     ("bt", "Geometry", "Talão da sapata v2 (heel)", "m", "Balanço da sapata para dentro do aterro.", True),
     ("h", "Geometry", "Altura do arranque de concreto h", "m", "Trecho da parede em concreto, entre a sapata e a primeira fiada. Pode ser zero.", True),
@@ -71,6 +72,8 @@ OPCOES = {
     "empuxo": ("Stage settings", "Empuxo sobre o muro (Pressure acting on the wall)",
                {"ativo": "ativo: o muro pode se deslocar (active pressure)",
                 "repouso": "em repouso: o muro não se desloca (pressure at rest)"}),
+    "empuxo_parede": ("Stage settings", "Empuxo para verificar a parede de blocos",
+                      {"repouso": "em repouso, como o GEO5 faz no Dimensioning", "igual": "igual ao empuxo sobre o muro"}),
     "frente": ("Front face resistance", "Resistência na frente (Type of resistance)",
                {"nenhuma": "não considerar (not considered)", "repouso": "empuxo em repouso (pressure at rest)",
                 "passivo": "empuxo passivo (passive pressure)"}),
@@ -93,7 +96,7 @@ def _n(d, k, onde, obrig=True):
 
 def normalizar(d):
     c = {"nome": str(d.get("nome") or "Muro de blocos")}
-    d = {"forma": "simples", "terreno_tipo": T.PLANO, **d}
+    d = {"empuxo_parede": "repouso", "forma": "simples", "terreno_tipo": T.PLANO, **d}
     for k, (_, rot, ops) in OPCOES.items():
         if d.get(k) not in ops:
             raise ErroCaso(f"{rot}: escolha uma opção")

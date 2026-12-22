@@ -113,6 +113,9 @@ def montar(c, r, figs, geo=None):
     d.p("Cada junta horizontal é verificada à flexocompressão e ao cisalhamento pela EN 1996-1-1, que é a norma usada pelo "
         "GEO5 para a alvenaria. As seções permanecem planas, a alvenaria não resiste à tração, com deformação de até 3,5‰, e "
         "o aço alonga até 10‰. O graute conta com a mesma resistência da alvenaria. A NBR 16868-1 não foi verificada.")
+    d.p("O empuxo na parede é " + ("o empuxo em repouso, K0 = 1 − sen φ', como o GEO5 considera ao dimensionar a parede."
+                                   if c["empuxo_parede"] == "repouso" else "o mesmo da verificação do muro.")
+        + " Ele age direto na face de trás dos blocos.")
     j = max(r["juntas"], key=lambda q: q["Md"] / q["M_Rd"])
     d.eq(rf"f_d = \frac{{f_k}}{{\gamma_M}} = \frac{{{n(c['fk'])}}}{{{n(c['gamma_M'])}}} = {n(j['fd'] / 1000)}\ \mathrm{{MPa}}, \quad "
          rf"f_{{yd}} = \frac{{{n(c['fyk'], 0)}}}{{{n(c['gamma_s'])}}} = {n(j['fyd'] / 1000, 1)}\ \mathrm{{MPa}}, \quad "
@@ -129,7 +132,7 @@ def montar(c, r, figs, geo=None):
          rf"\sigma_s = {n(j['sigma_s'] / 1000, 1)}\ \mathrm{{MPa}}")
     d.eq(rf"M_{{Rd}} = C\left(\frac{{t}}{{2}} - {n(j['beta'], 3)}x\right) + A_s\sigma_s\left(d - \frac{{t}}{{2}}\right) = "
          rf"{n(j['M_Rd'])}\ \mathrm{{kN \cdot m/m}}")
-    d.eq(rf"f_{{vd}} = \frac{{0{{,}}35 + 17{{,}}5\rho}}{{\gamma_M}} = {n(j['fvd'] / 1000, 3)}\ \mathrm{{MPa}}")
+    d.eq(rf"f_{{vd}} = \frac{{f_{{vk}} + 17{{,}}5\rho}}{{\gamma_M}} = \frac{{{n(c['fvk'])} + 17{{,}}5 \cdot {n(j['rho'], 4)}}}{{{n(c['gamma_M'])}}} = {n(j['fvd'] / 1000, 3)}\ \mathrm{{MPa}}")
     d.eq(rf"V_{{Rd}} = f_{{vd}}\,d = {n(j['V_Rd'])}\ \mathrm{{kN/m}} \quad (V_d = {n(j['Vd'])}\ \mathrm{{kN/m}})")
     d.tab(["Junta", "z (m)", "N (kN/m)", "Md (kN·m/m)", "MRd (kN·m/m)", "Vd (kN/m)", "VRd (kN/m)", "Situação"],
           [[q["j"], br(q["h"]), br(q["N"]), br(q["Md"]), br(q["M_Rd"]), br(q["Vd"]), br(q["V_Rd"]),

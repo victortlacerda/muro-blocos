@@ -54,7 +54,7 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(F, cb["N"], 2); self.assertAlmostEqual(M / F, cb["x"], 3)
 
     def test_arranque(self):
-        r = K.calcular(caso(h=0.3, n_fiadas=10)); H = 2.3; Ka = math.tan(math.radians(29)) ** 2
+        r = K.calcular(caso(empuxo_parede="igual", h=0.3, n_fiadas=10)); H = 2.3; Ka = math.tan(math.radians(29)) ** 2
         self.assertAlmostEqual(r["arranque"]["V"], Ka * (18 * H * H / 2 + 10 * H), 6)
         self.assertAlmostEqual(r["juntas"][0]["h"], 2.0); self.assertIsNone(K.calcular(caso())["arranque"])
 
@@ -110,6 +110,13 @@ class T(unittest.TestCase):
         # terreno plano h abaixo do topo: empuxo do muro mais baixo
         q0 = K.estabilidade(caso(q=0, ter_h=.6))["empuxo"]["F"]; q1 = K.estabilidade(caso(q=0))["empuxo"]["F"]
         self.assertAlmostEqual(q0 / q1, (2.2 / 2.8) ** 2, 3)
+
+    def test_junta_contra_relatorio_do_geo5(self):
+        # GEO5 2024 Masonry Wall: bloco 290 x 200, 12 fiadas, fk = 12, barras de 20 mm a cada 300 mm, cobrimento de 30 mm
+        c = caso(fk=12, c_v=.03, phi_v=20, s_v=.3, h=.3, camadas=[{**BASE["camadas"][0], "espessura": 3.1}, BASE["camadas"][1]])
+        j = K.juntas(c, K._empuxos_parede(c))[0]
+        for v, g, tol in ((j["N"], 16.00, .02), (j["M"], 32.99, .06), (j["V"], 35.62, .05), (j["M_Rd"], 98.79, .3)):
+            self.assertAlmostEqual(v, g, delta=tol)
 
     def test_campos_vazios_viram_erro(self):
         for k in ("fk", "psi", "gamma_M"):
