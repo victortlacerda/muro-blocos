@@ -29,6 +29,36 @@ def _val(c, k):
 
 
 
+def _cunha(d, c, e):
+    d.p("No método da cunha de Coulomb, a cunha é dividida em fatias verticais e, "
+        "para cada profundidade, procura-se a inclinação θ da superfície de ruptura que dá o maior empuxo.")
+    d.eq(r"E = \max_{\theta} \sum \left[(\Delta W + q\,\Delta x)\tan(\theta - \varphi') - "
+         r"c'\,\Delta l\,\frac{\cos\varphi'}{\cos(\theta - \varphi')}\right] \frac{1}{1 + \tan\delta\,\tan(\theta - \varphi')}, \quad \sigma' = \frac{dE}{dz}")
+    if c["empuxo"] == "repouso":
+        d.p("O empuxo em repouso é o da cunha, sem coesão, multiplicado por K0/Ka = 1 + sen φ' de cada camada.")
+    if e["Fv"]:
+        d.p(f"E é a parcela horizontal, e o empuxo faz o ângulo δ = {br(e['delta'], 1)}° com a horizontal. δ é o menor de dois valores: a "
+            "inclinação média do terreno em cima da cunha crítica e o que resulta do equilíbrio da terra entre o plano vertical e o plano "
+            "inclinado que sai do talão para o lado do muro, com atrito φ' e na posição que dá o maior empuxo. "
+            + ("O terreno desce atrás do muro, e por isso a componente vertical alivia a sapata e entra com sinal negativo. "
+               if e["delta"] < 0 else "A componente vertical E tan δ entra nos pesos. ") + "Na parede, o empuxo é horizontal.")
+    if e["theta"]:
+        d.p(f"Na base da sapata, a superfície crítica tem θ = {br(e['theta'], 1)}°.")
+
+
+def _retas(d, e):
+    d.p("O paramento de cálculo é o plano inclinado que sobe do canto do talão até o muro ou o terreno, com atrito φ'. Na altura da sapata, ele é vertical e sem atrito. A terra entre "
+        f"ele e o muro trabalha com o muro. O plano faz {br(e['theta'], 1)}° com a horizontal: é o plano de ruptura ativo para um terreno "
+        "de inclinação única β, a da reta que vai do terreno junto ao muro até o ponto em que o raio a 45° + φ'/2, saindo do canto do "
+        "talão, encontra o terreno.")
+    d.p("Cada reta do terreno, prolongada até o plano, dá um diagrama de empuxo com o Ka de Coulomb da sua inclinação. Um trecho mais "
+        "íngreme que o anterior entra pelo maior dos diagramas, e um menos íngreme, pelo menor.")
+    d.eq(r"K_a = \frac{\cos^2(\varphi' - \alpha)}{\cos^2\alpha\,\cos(\alpha + \delta)\left[1 + \sqrt{\frac{\sin(\varphi' + \delta)\,"
+         r"\sin(\varphi' - \beta)}{\cos(\alpha + \delta)\,\cos(\alpha - \beta)}}\right]^2}, \quad \delta = \varphi'")
+    d.p("α é a inclinação do plano com a vertical. E é a soma das parcelas horizontais. A componente vertical entra nos pesos, já "
+        "descontada a terra sobre o talão que fica do outro lado do plano. Na parede, o empuxo é horizontal.")
+
+
 def montar(c, r, figs, geo=None):
     e, emp = r["est"], r["est"]["empuxo"]
     d = Documento("Memória de cálculo: muro de arrimo de blocos", c["nome"],
@@ -57,35 +87,35 @@ def montar(c, r, figs, geo=None):
           legenda="E e ν só servem para levar o perfil ao GEO5. O cálculo do muro não depende deles.")
 
     d.h(1, "Empuxo de terra")
-    d.p(f"O empuxo é calculado no plano vertical que passa pela extremidade do talão. A terra "
+    d.p(("" if e["metodo"] == "retas" else "O empuxo é calculado no plano vertical que passa pela extremidade do talão. ") + "A terra "
         f"sobre o talão entra como peso do muro. Terreno: {T.descricao(c)}.")
     if not c["plano"]:
-        d.p("Como o terreno não é horizontal, vale o método da cunha de Coulomb: a cunha é dividida em fatias verticais e, "
-            "para cada profundidade, procura-se a inclinação θ da superfície de ruptura que dá o maior empuxo.")
-        d.eq(r"E = \max_{\theta} \sum \left[(\Delta W + q\,\Delta x)\tan(\theta - \varphi') - "
-             r"c'\,\Delta l\,\frac{\cos\varphi'}{\cos(\theta - \varphi')}\right] \frac{1}{1 + \tan\delta\,\tan(\theta - \varphi')}, \quad \sigma' = \frac{dE}{dz}")
-        if c["empuxo"] == "repouso":
-            d.p("O empuxo em repouso é o da cunha, sem coesão, multiplicado por K0/Ka = 1 + sen φ' de cada camada.")
+        o = e.get("outro")
+        if o:
+            d.p("Como o terreno não é horizontal, o empuxo no talão é calculado por dois métodos: a cunha de Coulomb e a envoltória das retas "
+                "do terreno, que é o método do GEO5. Vale o que dá a menor folga nos fatores de segurança.")
+            nomes = {"cunha": "Cunha de Coulomb", "retas": "Envoltória das retas do terreno"}
+            este = {"metodo": e["metodo"], "E": emp["F"], "N": e["N"], "FS_desl": e["FS_desl"], "FS_tomb": e["FS_tomb"]}
+            d.tab(["Método", "E (kN/m)", "N (kN/m)", "FS ao deslizamento", "FS ao tombamento", "Adotado"],
+                  [[nomes[k["metodo"]], br(k["E"]), br(k["N"]), br(k["FS_desl"]), br(k["FS_tomb"]), "sim" if k is este else "não"]
+                   for k in (este, o)], titulo="Empuxo no talão pelos dois métodos")
         if c["terreno_empuxo"] != c["terreno"]:
             d.p("O degrau do terreno não alivia o empuxo no cálculo: a outra parede pode empurrar o solo entre as duas.")
-        if e["Fv"]:
-            d.p(f"E é a parcela horizontal, e o empuxo faz o ângulo δ = {br(e['delta'], 1)}° com a horizontal. δ é o menor de dois valores: a "
-                "inclinação média do terreno em cima da cunha crítica e o que resulta do equilíbrio da terra entre o plano vertical e o plano "
-                "inclinado que sai do talão para o lado do muro, com atrito φ' e na posição que dá o maior empuxo. "
-                + ("O terreno desce atrás do muro, e por isso a componente vertical alivia a sapata e entra com sinal negativo. "
-                   if e["delta"] < 0 else "A componente vertical E tan δ entra nos pesos. ") + "Na parede, o empuxo é horizontal.")
-        if e["theta"]:
-            d.p(f"Na base da sapata, a superfície crítica tem θ = {br(e['theta'], 1)}°.")
+        if e["metodo"] == "retas":
+            _retas(d, e)
+        else:
+            _cunha(d, c, e)
     elif c["empuxo"] == "ativo":
         d.eq(r"K_a = \frac{1 - \sin\varphi'}{1 + \sin\varphi'}, \quad \sigma'_a = K_a\,\sigma'_v - 2c'\sqrt{K_a} \geq 0")
     else:
         d.eq(r"K_0 = 1 - \sin\varphi', \quad \sigma'_0 = K_0\,\sigma'_v")
     d.tab(["Camada", "K"], [[cm["nome"], br(coef(cm, c["empuxo"]), 4)] for cm in c["camadas"] if cm["z1"] < c["H"] - 1e-6],
-          titulo="Coeficientes de empuxo")
+          titulo="Coeficientes de empuxo" if c["plano"] else "Coeficientes de empuxo para terreno horizontal (referência)")
+    lin = c["plano"] or e["metodo"] == "retas"
     d.tab(["z topo (m)", "σ' topo (kPa)", "z base (m)", "σ' base (kPa)", "Força (kN/m)"],
-          [[br(a), br(s1), br(b), br(s2), br((s1 + s2) / 2 * (b - a))] for a, s1, b, s2 in r["diagrama"][::1 if c["plano"] else 4]],
+          [[br(a), br(s1), br(b), br(s2), br((s1 + s2) / 2 * (b - a))] for a, s1, b, s2 in r["diagrama"][::1 if lin else 4]],
           titulo="Diagrama de empuxo até a base da sapata",
-          legenda=None if c["plano"] else "a tabela mostra um a cada quatro trechos do cálculo.")
+          legenda=None if lin else "a tabela mostra um a cada quatro trechos do cálculo.")
     d.eq(rf"E = {n(emp['F_solo'])} + {n(emp['F_agua'])} = {n(emp['F'])}\ \mathrm{{kN/m}}, \quad "
          rf"M_E = {n(emp['M_solo'])} + {n(emp['M_agua'])} = {n(emp['M'])}\ \mathrm{{kN \cdot m/m}}")
     d.p("Em cada soma, a primeira parcela é do solo com a sobrecarga e a segunda é da água. O momento é em relação à base da sapata.")

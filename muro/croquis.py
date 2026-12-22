@@ -84,9 +84,10 @@ def empuxos(c, r, arq):
     plt = EF.plt()
     fig, ax = plt.subplots(figsize=(5.5, 5))
     xs, zs = [], []
+    lin = c["plano"] or r["est"]["metodo"] == "retas"
     for a, s1, b, s2 in r["diagrama"]:
-        xs += [s1, s2] if c["plano"] else [s1]          # na cunha, a tensão média do trecho vale no meio dele
-        zs += [a, b] if c["plano"] else [(a + b) / 2]
+        xs += [s1, s2] if lin else [s1]          # na cunha, a tensão média do trecho vale no meio dele
+        zs += [a, b] if lin else [(a + b) / 2]
     ax.fill_betweenx(zs, xs, color=EF.VERMELHO, alpha=.15)
     ax.plot(xs, zs, color=EF.VERMELHO, label="solo e sobrecarga")
     k = max(range(len(xs)), key=lambda i: xs[i])

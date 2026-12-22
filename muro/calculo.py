@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from . import cunha
+from . import cunha, retas
 from .caso import GAMMA_W
 
 
@@ -179,10 +179,30 @@ def pesos_muro(c):
 
 
 def estabilidade(c):
+    """Terreno quebrado, com talão e empuxo ativo: dois métodos, a cunha (cunha.py) e as retas do terreno (retas.py, o do
+    GEO5). Vale o que der a menor folga no deslizamento e no tombamento, os dois em relação ao mínimo exigido."""
+    if c["plano"] or c["bt"] <= 0 or c["empuxo"] != "ativo":
+        return _estabilidade(c, "cunha")
+    rs = [_estabilidade(c, m) for m in ("cunha", "retas")]
+    folga = lambda r: min(r["FS_desl"] / c["FS_desl"], r["FS_tomb"] / c["FS_tomb"])      # noqa: E731
+    r = min(rs, key=folga)
+    o = rs[1] if r is rs[0] else rs[0]
+    r["outro"] = {k: o[k] for k in ("metodo", "FS_desl", "FS_tomb")} | {"E": o["empuxo"]["F"], "N": o["N"]}
+    return r
+
+
+def _estabilidade(c, metodo):
     H, B = c["H"], c["B"]
-    emp = Empuxo(c, B - c["bp"] - c["t"], H, inclinado=c["bt"] > 0)
-    e = emp.ate(H)
-    pesos, (Fv, Mv) = pesos_muro(c), emp.vert or (0.0, 0.0)
+    if metodo == "retas":
+        t = retas.talao(c, c["terreno_empuxo"])
+        e, diag, theta = _com_agua(c, H, t["F"], t["M"]), t["diag"], t["plano"]
+        Fv, Mv = t["Fv"], t["Mv"]
+        delta = math.degrees(math.atan(Fv / t["F"])) if t["F"] else 0.0
+    else:
+        emp = Empuxo(c, B - c["bp"] - c["t"], H, inclinado=c["bt"] > 0)
+        e, diag, theta = emp.ate(H), emp.diagrama(H), emp.p["theta"] if emp.p else None
+        (Fv, Mv), delta = emp.vert or (0.0, 0.0), math.degrees(math.atan(emp.td))
+    pesos = pesos_muro(c)
     if abs(Fv) > 0.005:
         pesos.append(("Componente vertical do empuxo", Fv, B + Mv / Fv))
     U = GAMMA_W * max(H - _zw(c), 0.0) * B / 2 if c["subpressao"] == "sim" else 0.0
@@ -213,7 +233,7 @@ def estabilidade(c):
     pior = max(casos, key=lambda k: k["sigma"])
     e_rel = max(abs(k["e"]) for k in casos) / B
     H_res = N * math.tan(math.radians(c["psi"])) + c["a"] * max(casos[0]["larg"], 0.0) + Pf        # adesão só na largura B − 2|e|, como o GEO5
-    r = {"empuxo": e, "diagrama": emp.diagrama(H), "theta": emp.p["theta"] if emp.p else None, "pesos": pesos, "Fv": Fv, "delta": math.degrees(math.atan(emp.td)), "U": U, "M_U": M_U, "Pf": Pf, "Mf": Mf, "N": N, "M_res": M_res, "M_tomb": M_tomb,
+    r = {"empuxo": e, "metodo": metodo, "diagrama": diag, "theta": theta, "pesos": pesos, "Fv": Fv, "delta": delta, "U": U, "M_U": M_U, "Pf": Pf, "Mf": Mf, "N": N, "M_res": M_res, "M_tomb": M_tomb,
          "FS_tomb": M_res / M_tomb if M_tomb else math.inf, "H_res": H_res, "larg_desl": max(casos[0]["larg"], 0.0),
          "FS_desl": H_res / e["F"] if e["F"] else math.inf, "casos_base": casos, "base": pior, "e_rel": e_rel,
          "FS_base": c["R"] / pior["sigma"] if c["R"] else None}

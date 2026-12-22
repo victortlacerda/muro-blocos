@@ -129,6 +129,16 @@ class T(unittest.TestCase):
         self.assertLess(e["FS_desl"], 1.91); self.assertLess(e["FS_tomb"], 5.10)
         self.assertAlmostEqual(j["M"] / 29.08, 1, 1); self.assertAlmostEqual(j["V"] / 30.74, 1, 1)
 
+    def test_retas_do_terreno_contra_relatorios_do_geo5(self):
+        """Envoltória das retas no plano do talão: Rankine no terreno reto e Hact e FS dos relatórios do GEO5."""
+        c = caso(terreno_tipo="inclinado", ter_s=1e6); r = K.retas.talao(c, c["terreno"])
+        self.assertAlmostEqual(r["F"], K.esforcos_empuxo(c, 2.8)["F"], 1); self.assertAlmostEqual(r["Fv"], 0, 1)
+        for v, H, tol in ((dict(terreno_tipo="sobe", ter_d=2, ter_s=2), 46.62, .01), (dict(terreno_tipo="desce", ter_d=1.5, ter_s=2), 20.32, .01),
+                          (dict(terreno_tipo="pontos", ter_h=.2, terreno_pts="1 -0,2; 3 0,6; 6 0,6", t=.24, c_v=.04), 34.18, .01)):
+            c = caso(**v); self.assertLess(abs(K.retas.talao(c, c["terreno_empuxo"])["F"] / H - 1), tol)
+        e = K.estabilidade(c)                    # sem a sobrecarga sobre o talão; o GEO5, com ela, deu FS 1,38 e 4,00
+        self.assertEqual(e["metodo"], "retas"); self.assertLess(e["FS_desl"], 1.38); self.assertLess(e["FS_tomb"], 4.0)
+
     def test_descida_que_termina_sobre_o_talao(self):
         """A terra mais alta sobre o talão conta: δ < 0 e E maior que o de um terreno todo rebaixado."""
         e = K.estabilidade(caso(terreno_tipo="desce", ter_d=.8, ter_s=1.6))
@@ -138,7 +148,7 @@ class T(unittest.TestCase):
         """Talude contínuo: com δ = β, a cunha dá Rankine, e o δ achado pelo programa é o próprio β."""
         s = 1 / math.tan(math.radians(20)); c = caso(terreno_tipo="inclinado", ter_s=s, q=0)
         cb, cf = math.cos(math.radians(20)), math.cos(math.radians(32)); r = math.sqrt(cb ** 2 - cf ** 2)
-        e = K.estabilidade(c); h = 2.8 + 1.3 / s
+        e = K._estabilidade(c, "cunha"); h = 2.8 + 1.3 / s
         self.assertAlmostEqual(e["delta"], 20, 2)
         self.assertAlmostEqual(e["empuxo"]["F"] / (18 * h * h / 2 * cb ** 2 * (cb - r) / (cb + r)), 1, 3)
 
