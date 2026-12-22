@@ -16,16 +16,27 @@ button.p{background:#1d4ed8;color:#fff;border-color:#1d4ed8}.ok{color:#047857;fo
 .terreno-nome{color:#374151}.figura{grid-column:1/-1}.figura select{width:auto;max-width:100%}
 #tela3d{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}canvas{width:100%;height:auto;border:1px solid #d1d5db;border-radius:4px;touch-action:none;cursor:grab}
 #grupos label{margin-right:16px}[hidden]{display:none!important}
+#croqui svg{display:block;width:100%;height:auto;border:1px solid #d1d5db;border-radius:4px;background:#fff}
+.cotas-camada{position:absolute;inset:0;pointer-events:none}
+.cota{position:absolute;pointer-events:auto;display:flex;align-items:center;margin:0;padding:0 3px;background:rgba(255,255,255,.93);border:1px dashed #9ccaa3;border-radius:3px;color:#1b6e2a;font:12px/1.4 "Segoe UI",Arial,sans-serif;white-space:nowrap}
+.cota::before{content:attr(data-rot);white-space:pre}.cota::after{content:attr(data-un);margin-left:2px}
+.cota.so-leitura{border:0;color:#333;pointer-events:none}.cota.vazia{border:1px solid #c62828}
+.cota input{width:3ch;min-width:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:center}
+.cota:focus-within{border:1px solid #1d4ed8;outline:1px solid #1d4ed8}
 pre{background:#f3f4f6;padding:10px;white-space:pre-wrap}
 </style></head><body>
 <h1>Muro de blocos</h1>
 <p>Muro de arrimo de blocos armados sobre sapata de concreto. O nome entre parênteses é o do campo no GEO5 Masonry Wall.</p>
 <p><button id="abrir">Abrir entrada</button><button id="salvar">Salvar entrada</button><input type="file" id="arq" accept=".json" hidden></p>
 <div class="campo"><label for="nome">Nome do projeto</label><input id="nome" style="width:320px"></div>
+<h2>Desenho do muro</h2>
+<div id="escolhas"></div>
+<p>Digite as medidas nas caixas verdes. Elas são os mesmos campos do formulário abaixo. Enquanto uma caixa está vazia, o desenho usa uma medida provisória.</p>
+<div id="croqui"></div>
+<p id="erroCroqui" class="nok" aria-live="polite"></p>
 <h2>Vista 3D</h2>
 <div id="tela3d"><canvas id="v3d" width="1000" height="520" tabindex="0" aria-label="Vista 3D do muro"></canvas>
-<div id="grupos"></div><p id="erro3d" class="nok" aria-live="polite"></p>
-<p>Arraste para girar e use a roda para aproximar. O aterro aparece cortado, para mostrar a parede. Marque Armadura para ver as barras. O comprimento do bloco é só ilustrativo.</p></div>
+<div id="grupos"></div><p>Arraste para girar e use a roda para aproximar. O aterro aparece cortado, para mostrar a parede. Marque Armadura para ver as barras. O comprimento do bloco é só ilustrativo.</p></div>
 <div id="quadros"></div>
 <h2>Camadas do solo (Soils / Profile)</h2>
 <p>De cima para baixo, a partir do topo do muro. E e ν só levam o perfil ao GEO5; o muro não depende deles.</p>
@@ -35,4 +46,4 @@ pre{background:#f3f4f6;padding:10px;white-space:pre-wrap}
 <button id="calc" class="p">Calcular</button><button id="mem">Gerar memória sem o GEO5</button><button id="geo">Conferir no GEO5 e gerar memória</button>
 <p>Durante a conferência, o GEO5 abre na tela e trabalha sozinho: não mexa nas janelas dele.</p>
 <div id="saida" aria-live="polite"></div>
-<script src="terrenos.js"></script><script src="vista3d.js"></script><script src="app.js"></script></body></html>
+<script src="terrenos.js"></script><script src="cotas.js"></script><script src="vista3d.js"></script><script src="app.js"></script></body></html>

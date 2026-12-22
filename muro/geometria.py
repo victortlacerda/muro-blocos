@@ -2,6 +2,7 @@
 x = 0 na ponta da sapata."""
 from __future__ import annotations
 
+from .caso import CAMPOS
 from .cunha import y_terreno
 
 CONCRETO, BLOCO, ACO = "#bfc3c9", "#d9897f", "#1566d1"
@@ -133,3 +134,77 @@ def vista3d(c):
                         {"grupo": "sobrecarga", "cor": "#333399", "a": [x - s / 5, y, z - s / 3], "b": [x, y, z]},
                         {"grupo": "sobrecarga", "cor": "#333399", "a": [x + s / 5, y, z - s / 3], "b": [x, y, z]}]
     return {"solidos": sol, "linhas": lin, "largura": W}
+
+
+# medidas usadas só para desenhar enquanto o campo está vazio (frações da altura ou da largura já conhecidas)
+def provisorio(d):
+    """Completa a entrada para o desenho. Devolve (entrada, campos que faltam). Nunca é usado no cálculo."""
+    f = lambda k: float(d.get(k) or 0)      # noqa: E731
+    d, faltam = dict(d), []
+    Hb = (f("n_fiadas") or 12) * (f("h_bloco") or .2)
+    t = f("t") or .3
+    base = {"t": .3, "h_bloco": .2, "n_fiadas": 12, "bp": .2 * Hb, "bt": .5 * Hb, "h": 0, "hs": .15 * Hb, "t2": 1.35 * t,
+            "n2": max(1, int((f("n_fiadas") or 12) // 3)), "x2": .1 * Hb, "x3": .1 * Hb, "D": .25 * Hb, "psi": 0, "a": 0,
+            "FS_base": 3, "e_max": .333, "phi_v": 12.5, "phi_s": 12.5, "s_v": .2, "s_s": .2, "c_v": .05, "c_s": .05,
+            "ter_d": .5 * Hb, "ter_s": 2, "ter_x1": .3 * Hb, "ter_x2": .4 * Hb, "ter_x3": .3 * Hb, "ter_x4": .4 * Hb,
+            "ter_z1": .25 * Hb, "ter_z2": .25 * Hb, "terreno_pts": f"{Hb / 2} {Hb / 5}"}
+    base["x1"] = (f("hs") or base["hs"]) + .12 * Hb
+    for k, _, _, _, _, obrig in CAMPOS:
+        if d.get(k) in (None, ""):
+            faltam.append(k)
+            if k in base or obrig:
+                d[k] = base.get(k, 1)
+    if not str(d.get("terreno_pts") or "").strip():
+        d["terreno_pts"] = base["terreno_pts"]
+        faltam.append("terreno_pts")
+    return d, faltam
+
+
+def esquema(c):
+    """Desenho esquemático com as cotas: cada cota aponta para um campo da entrada. Medidas em m, z para baixo."""
+    x1, x2, topo, fundo = limites(c)
+    bp, B, Hb, Hp, H, tb = c["bp"], c["B"], c["Hb"], c["Hp"], c["H"], c["tb"]
+    xm, tr = bp + c["t"], c["terreno"]
+    zt = Hb - (c["n2"] or 0) * c["h_bloco"]
+    zd = H + c["dente"]
+    # (campo, "h" ou "v", início, fim, posição da linha, fila): a fila afasta a linha do desenho
+    k = [("bp", "h", 0, bp, zd, 1), ("t2" if c["n2"] else "t", "h", bp, bp + tb, zd, 1), ("bt", "h", bp + tb, B, zd, 1),
+         ("hs", "v", Hp, H, 0, 1), ("h", "v", Hb, Hp, 0, 2), ("n_fiadas", "v", 0, Hb, 0, 1)]
+    if c["n2"]:
+        k += [("t", "h", bp, xm, 0, -1), ("n2", "v", zt, Hb, bp + tb, -1)]
+    if c["dente"]:
+        k += [("x2", "h", B - c["x3"] - c["x2"], B - c["x3"], zd, 2), ("x3", "h", B - c["x3"], B, zd, 2), ("x1", "v", Hp, zd, B, -1)]
+    if c["D"]:
+        k.append(("D", "v", H - c["D"], H, 0, 3))
+    if c["zw"]:
+        k.append(("zw", "v", 0, c["zw"], x2, 1))
+    if c["ter_h"]:
+        k.append(("ter_h", "v", 0, c["ter_h"], xm, -1))
+    P = [(xm + x, -y) for x, y in tr]
+    t = c["terreno_tipo"]
+    if t in ("sobe", "desce"):
+        k += [("ter_d", "h", P[0][0], P[1][0], topo, -1), ("ter_s", "s", P[0], P[1], 0, 0)]
+    elif t == "inclinado":
+        k.append(("ter_s", "s", P[0], (x2, -y_terreno(tr, x2 - xm)), 0, 0))
+    elif t not in ("plano", "pontos"):
+        xs, zs = [xm + c["ter_x1"]], [P[0][1]]
+        s = -1 if t not in ("plano_desce", "parede") else 1
+        if t != "parede":
+            xs.append(xs[0] + c["ter_x2"])
+        zs.append(zs[0] + s * c["ter_z1"])
+        k.append(("ter_x1", "h", xm, xs[0], topo, -1))
+        if t != "parede":
+            k.append(("ter_x2", "h", xs[0], xs[1], topo, -1))
+        k.append(("ter_z1", "v", min(zs), max(zs), xs[-1], -1))
+        if c["ter_x3"] is not None:
+            xs.append(xs[-1] + c["ter_x3"])
+            k.append(("ter_x3", "h", xs[-2], xs[-1], topo, -1))
+            if c["ter_x4"] is not None:
+                xs.append(xs[-1] + c["ter_x4"])
+                k.append(("ter_x4", "h", xs[-2], xs[-1], topo, -1))
+            z2 = zs[-1] + c["ter_z2"] * (-1 if t == "berma" else 1)
+            k.append(("ter_z2", "v", min(zs[-1], z2), max(zs[-1], z2), xs[-1], -1))
+    x2 = max([x2] + [q[3] + .1 * H for q in k if q[1] == "h"])
+    return {"solo": [[cor, p] for _, cor, p in solo(c)], "muro": [[cor, p] for _, cor, p in muro(c)],
+            "terreno": P[:-1] + [(x2, -y_terreno(tr, x2 - xm))], "zw": c["zw"], "xm": xm, "q": c["q"],
+            "limites": [x1, x2, topo, fundo], "cotas": k, "total": {"B": B, "H": H}}

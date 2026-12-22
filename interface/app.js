@@ -35,13 +35,58 @@ function figuras(sel, icone) {
 function condicionais() {
   for (const [k, [op, vals]] of Object.entries(def.quando)) $(k).closest(".campo").hidden = !vals.includes($(op).value);
 }
+// desenho esquemático: cada cota é uma caixa ligada ao campo do formulário
+const ROT = {bp: "v1", bt: "v2", hs: "xx", n_fiadas: "fiadas", n2: "fiadas t2", ter_s: "1 :"};
+function croqui(m, faltam) {
+  const [x1, x2, topo, fundo] = m.limites, W = 960, Hh = 560, F = 34;
+  const mE = 30, mD = 90, mT = 86, mB = 14;
+  const e = Math.min((W - mE - mD) / (x2 - x1), (Hh - mT - mB) / (fundo - topo));
+  const x0 = mE + (W - mE - mD - e * (x2 - x1)) / 2;
+  const X = (x) => x0 + (x - x1) * e, Z = (z) => mT + (z - topo) * e;
+  const pol = (p, cor, l) => `<polygon points="${p.map(([x, z]) => X(x).toFixed(1) + "," + Z(z).toFixed(1)).join(" ")}" fill="${cor}" stroke="#444" stroke-width="${l}"/>`;
+  let s = `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Seção do muro com as cotas">`;
+  s += m.solo.map(([c, p]) => pol(p, c, .3)).join("") + m.muro.map(([c, p]) => pol(p, c, .9)).join("");
+  s += `<polyline points="${m.terreno.map(([x, z]) => X(x).toFixed(1) + "," + Z(z).toFixed(1)).join(" ")}" fill="none" stroke="#7a5b16" stroke-width="1.6"/>`;
+  if (m.zw !== null) s += `<line x1="${X(m.xm)}" x2="${X(x2)}" y1="${Z(m.zw)}" y2="${Z(m.zw)}" stroke="#1f77ff" stroke-width="1.3" stroke-dasharray="7 4"/>`;
+  const cx = [];
+  for (const [campo, tipo, a, b, base, fila] of m.cotas) {
+    const un = def.campos.find((c) => c[0] === campo)?.[3], rot = ROT[campo] ?? campo.replace("ter_", "");
+    const cota = {campo, rot: campo === "ter_s" ? rot : rot + " =", un: un === "–" ? "" : un};
+    if (tipo === "h") {
+      const y = fila > 0 ? Z(base) + 22 + (fila - 1) * F : Z(base) - 24;
+      s += Cotas.linha(X(a), y, X(b), y, [[X(a), Z(base), X(a), y], [X(b), Z(base), X(b), y]]);
+      cx.push({...cota, x: X((a + b) / 2), y: y + (fila > 0 ? 13 : -13), larg: X(b) - X(a)});
+    } else if (tipo === "v") {
+      const x = fila > 0 ? X(base) - 18 - (fila - 1) * 78 : X(base) + 14;
+      const d = base === x2 && campo === "zw" ? X(x2) + 12 : x;
+      s += Cotas.linha(d, Z(a), d, Z(b), base === 0 ? [[d, Z(a), X(base), Z(a)], [d, Z(b), X(base), Z(b)]] : []);
+      const dir = d !== x || fila < 0;
+      cx.push({...cota, x: d + (dir ? 6 : -6), y: (Z(a) + Z(b)) / 2, alinha: dir ? "esq" : "dir"});
+    } else cx.push({...cota, x: (X(a[0]) + X(b[0])) / 2, y: (Z(a[1]) + Z(b[1])) / 2 + 16});
+  }
+  // caixas vizinhas mais largas que a cota: alterna a altura para não encostar
+  const linhas = {};
+  for (const c of cx) if (c.larg !== undefined) (linhas[Math.round(c.y)] ??= []).push(c);
+  for (const l of Object.values(linhas)) l.sort((a, b) => a.x - b.x).forEach((c, i) => {
+    const ant = l[i - 1];
+    if (ant && !ant.desceu && c.x - ant.x < 84) { c.y += c.y > Z(0) ? 20 : -20; c.desceu = true; }
+  });
+  cx.push({campo: "q", rot: "q =", un: "kPa", x: X(x2) - 40, y: 14});
+  for (let x = X(m.xm) + 12; m.q && x < X(x2); x += 34) {
+    const xr = x1 + (x - x0) / e, T = m.terreno, i = Math.max(1, T.findIndex((p) => p[0] >= xr)), [p, r] = [T[i - 1], T[i]];
+    const y = Z(r[0] === p[0] ? r[1] : p[1] + (r[1] - p[1]) * (xr - p[0]) / (r[0] - p[0]));
+    s += `<path d="M${x} ${y - 16}V${y - 1}M${x - 3} ${y - 6}L${x} ${y - 1}L${x + 3} ${y - 6}" stroke="#333399" fill="none"/>`;
+  }
+  Cotas.desenhar($("croqui"), s + "</svg>", cx);
+  document.querySelectorAll("#croqui .cota[data-cota]").forEach((k) => k.classList.toggle("vazia", faltam.includes(k.dataset.cota) && k.dataset.cota !== "q" && k.dataset.cota !== "h"));
+}
 function atualizar3d() {
   clearTimeout(espera);
   espera = setTimeout(async () => {
     try {
       const m = await api("/api/vista", ler());
-      v3d.definir(m.solidos, m.linhas); $("erro3d").textContent = "";
-    } catch (e) { $("erro3d").textContent = "A vista espera um dado válido. " + e.message; }
+      v3d.definir(m.solidos, m.linhas); croqui(m.esquema, m.faltam); $("erroCroqui").textContent = "";
+    } catch (e) { $("erroCroqui").textContent = "O desenho espera uma medida válida. " + e.message; }
   }, 350);
 }
 function montar() {
@@ -58,11 +103,13 @@ function montar() {
   $("quadros").innerHTML = Object.entries(g).map(([q, c]) => `<h2>${esc(q)}</h2><div class="grade">${c.join("")}</div>`).join("");
   figuras($("forma"), iconeMuro);
   figuras($("terreno_tipo"), Terrenos.icone);
+  $("escolhas").append($("forma").closest(".campo"), $("terreno_tipo").closest(".campo"));
   v3d = new Vista3D($("v3d")); v3d.ocultos.add("armadura");
   $("grupos").innerHTML = Object.entries(GRUPOS).map(([k, t]) => `<label><input type="checkbox" ${k === "armadura" ? "" : "checked"} value="${k}"> ${t}</label>`).join("");
   $("grupos").onchange = (e) => { v3d.ocultos[e.target.checked ? "delete" : "add"](e.target.value); v3d.pedir(); };
+  addEventListener("resize", atualizar3d);
   document.body.addEventListener("input", (e) => { if (!e.target.closest("#grupos")) atualizar3d(); });
-  $("quadros").addEventListener("change", (e) => { if (e.target.tagName === "SELECT") { condicionais(); atualizar3d(); } });
+  for (const q of ["quadros", "escolhas"]) $(q).addEventListener("change", (e) => { if (e.target.tagName === "SELECT") { condicionais(); atualizar3d(); } });
   $("camadas").tHead.innerHTML = "<tr>" + def.camada.map(([, r, u]) => `<th>${esc(r)}${u ? ` (${esc(u)})` : ""}</th>`).join("") + "<th></th></tr>";
 }
 function linha(c = {}) {

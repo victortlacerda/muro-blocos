@@ -65,7 +65,9 @@ class Tratador(BaseHTTPRequestHandler):
         try:
             d = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
             if self.path == "/api/vista":
-                return self._json(geometria.vista3d(caso.normalizar(d)))
+                d, faltam = geometria.provisorio(d)
+                c = caso.normalizar(d)
+                return self._json({**geometria.vista3d(c), "esquema": geometria.esquema(c), "faltam": faltam})
             if self.path == "/api/calcular":
                 return self._json(calculo.calcular(caso.normalizar(d)))
             if self.path == "/api/memoria":
