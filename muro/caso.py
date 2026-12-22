@@ -18,11 +18,11 @@ CAMPOS = [
     ("h_bloco", "Types of Blocks / Geometry", "Altura do bloco (Height)", "m", "Altura de uma fiada, já com a junta de argamassa.", True),
     ("n_fiadas", "Geometry", "Número de fiadas (Number of blocks)", "–", "Quantidade de blocos na altura. Altura da parede = fiadas × altura do bloco.", True),
     ("fk", "Geometry", "Resistência característica da alvenaria f_k (Compressive strength of masonry)", "MPa", "Resistência à compressão da alvenaria. Com vazios cheios de graute, a menor entre alvenaria e graute.", True),
-    ("bp", "Geometry", "Ponta da sapata b_p (toe)", "m", "Balanço da sapata na frente do muro.", True),
-    ("bt", "Geometry", "Talão da sapata b_t (heel)", "m", "Balanço da sapata para dentro do aterro.", True),
-    ("hs", "Geometry", "Altura da sapata h_s", "m", "Espessura da sapata de concreto armado.", True),
-    ("gamma_alv", "Material", "Peso específico da parede γ (Unit weight of wall)", "kN/m³", "Parede de blocos, com o graute.", True),
-    ("gamma_conc", "Material", "Peso específico do concreto da sapata", "kN/m³", "Concreto armado da sapata.", True),
+    ("bp", "Geometry", "Ponta da sapata v1 (toe)", "m", "Balanço da sapata na frente do muro.", True),
+    ("bt", "Geometry", "Talão da sapata v2 (heel)", "m", "Balanço da sapata para dentro do aterro.", True),
+    ("h", "Geometry", "Altura do arranque de concreto h", "m", "Trecho da parede em concreto, entre a sapata e a primeira fiada. Pode ser zero.", True),
+    ("hs", "Geometry", "Altura da sapata xx", "m", "Espessura da sapata de concreto armado.", True),
+    ("gamma_muro", "Material", "Peso específico do muro γ (Unit weight of wall)", "kN/m³", "Um valor só para a parede de blocos com graute e para a sapata, como no GEO5.", True),
     ("fck", "Material", "Concreto da sapata f_ck", "MPa", "Resistência do concreto (NBR 6118).", True),
     ("fyk", "Material", "Aço f_yk", "MPa", "Escoamento do aço das barras.", True),
     ("Es", "Material", "Módulo do aço E_s", "GPa", "Módulo de elasticidade do aço.", True),
@@ -85,7 +85,7 @@ def normalizar(d):
     if c["n_fiadas"] != int(c["n_fiadas"]) or c["n_fiadas"] < 1:
         raise ErroCaso("Número de fiadas: use um número inteiro a partir de 1")
     c["n_fiadas"] = int(c["n_fiadas"])
-    nulos = {"q", "a", "bp", "bt", "D", "zw", "psi"}
+    nulos = {"q", "a", "h", "bp", "bt", "D", "zw", "psi"}
     for k, _, rot, *_ in CAMPOS:
         if c[k] is not None and (c[k] < 0 or (c[k] == 0 and k not in nulos)):
             raise ErroCaso(f"{rot}: tem de ser positivo")
@@ -94,7 +94,8 @@ def normalizar(d):
     if c["frente"] != "nenhuma" and not c["D"]:
         raise ErroCaso("Altura de solo na frente D: falta preencher (a resistência na frente foi considerada)")
     c["Hb"] = c["n_fiadas"] * c["h_bloco"]
-    c["H"] = c["Hb"] + c["hs"]
+    c["Hp"] = c["Hb"] + c["h"]            # altura da parede até a sapata
+    c["H"] = c["Hp"] + c["hs"]
     c["B"] = c["bp"] + c["t"] + c["bt"]
     c["d_v"] = c["t"] - c["c_v"] - c["phi_v"] / 2000
     c["d_s"] = c["hs"] - c["c_s"] - c["phi_s"] / 2000

@@ -47,8 +47,8 @@ def empuxo(c, z, acima=True, q=None):
 
 
 def _cortes(c, h):
-    zs = {0.0, h} | {cm["z2"] for cm in c["camadas"] if cm["z2"] < h}
-    if _zw(c) < h:
+    zs = {0.0, h} | {cm["z2"] for cm in c["camadas"] if cm["z2"] < h - 1e-9}
+    if _zw(c) < h - 1e-9:
         zs.add(_zw(c))
     zs = sorted(zs)
     for a, b in list(zip(zs, zs[1:])):       # onde a tração da coesão termina (σ'a = 0)
@@ -86,11 +86,11 @@ def esforcos_empuxo(c, h):
 
 
 def estabilidade(c):
-    H, B, Hb = c["H"], c["B"], c["Hb"]
+    H, B, Hp = c["H"], c["B"], c["Hp"]
     e = esforcos_empuxo(c, H)
-    pesos = [("Parede de blocos", c["gamma_alv"] * c["t"] * Hb, c["bp"] + c["t"] / 2),
-             ("Sapata", c["gamma_conc"] * B * c["hs"], B / 2)]
-    W_solo = sigma_v(c, Hb, q=0.0, total=True) * c["bt"]
+    pesos = [("Parede", c["gamma_muro"] * c["t"] * Hp, c["bp"] + c["t"] / 2),
+             ("Sapata", c["gamma_muro"] * B * c["hs"], B / 2)]
+    W_solo = sigma_v(c, Hp, q=0.0, total=True) * c["bt"]
     if c["bt"] > 0:
         pesos.append(("Terra sobre o talão", W_solo, B - c["bt"] / 2))
     U = GAMMA_W * max(H - _zw(c), 0.0) * B / 2 if c["subpressao"] == "sim" else 0.0
@@ -170,7 +170,7 @@ def juntas(c):
     for j in range(1, c["n_fiadas"] + 1):
         h = c["Hb"] - (j - 1) * c["h_bloco"]
         e = esforcos_empuxo(c, h)
-        N = c["gamma_alv"] * c["t"] * h
+        N = c["gamma_muro"] * c["t"] * h
         esb = h / c["t"]
         if esb > 27:
             raise ValueError(f"Esbeltez h/t = {esb:.1f} maior que 27: a EN 1996-1-1 não permite. Aumente o bloco.")
@@ -207,19 +207,48 @@ def _integra(f, L, n=400):
     return F, M
 
 
+def concreto(c, h, d, As, Md, Vd, onde):
+    """Seção de concreto sem estribos, flexão simples (NBR 6118, 17.2, 17.3.5.2.1 e 19.4.1), por metro."""
+    fcd, fyd = c["fck"] * 1000 / c["gamma_c"], c["fyk"] * 1000 / c["gamma_s"]
+    fctm = 0.3 * c["fck"] ** (2 / 3) if c["fck"] <= 50 else 2.12 * math.log(1 + 0.11 * c["fck"])
+    fctd = 0.7 * fctm * 1000 / c["gamma_c"]
+
+    def As_nec(m):
+        k = 1 - 2 * m / (0.85 * fcd * d ** 2)
+        if k < 0:
+            raise ValueError(f"{onde}: a altura é pequena para o momento. Aumente a seção.")
+        x = d * (1 - math.sqrt(k)) / 0.8
+        return m / (fyd * (d - 0.4 * x)), x
+    M_min = 0.8 * h ** 2 / 6 * 1.3 * fctm * 1000
+    a_calc, x = As_nec(Md)
+    a_min = max(As_nec(M_min)[0], 0.0015 * h)
+    xr = As * fyd / (0.8 * 0.85 * fcd)
+    k, rho = max(1.6 - d, 1.0), min(As / d, 0.02)
+    VRd = 0.25 * fctd * k * (1.2 + 40 * rho) * d
+    return {"h": h, "d": d, "Md": Md, "Vd": Vd, "x": x, "As": As, "As_calc": a_calc, "As_min": a_min, "M_min": M_min,
+            "As_nec": max(a_calc, a_min), "M_Rd": As * fyd * (d - 0.4 * xr), "V_Rd": VRd, "k": k, "rho": rho, "x_rd": xr,
+            "fcd": fcd, "fyd": fyd, "fctd": fctd, "ok_M": As >= max(a_calc, a_min) - 1e-12 and xr / d <= 0.45,
+            "ok_V": Vd <= VRd}
+
+
+def arranque(c):
+    """Pé do trecho de concreto (h > 0), com as mesmas barras da parede."""
+    if c["h"] <= 0:
+        return None
+    e = esforcos_empuxo(c, c["Hp"])
+    As = math.pi * (c["phi_v"] / 1000) ** 2 / 4 / c["s_v"]
+    return {"M": e["M"], "V": e["F"],
+            **concreto(c, c["t"], c["d_v"], As, c["gamma_f"] * e["M"], c["gamma_f"] * e["F"], "Arranque de concreto")}
+
+
 def sapata(c, est):
     """Ponta (tração embaixo) e talão (tração em cima) como balanços, concreto pela NBR 6118. A reação do solo é a
     linear; U já está descontada em N, então a pressão da água na base é somada de volta."""
     B, d, h = c["B"], c["d_s"], c["hs"]
-    fcd, fyd = c["fck"] * 1000 / c["gamma_c"], c["fyk"] * 1000 / c["gamma_s"]
-    fctm = 0.3 * c["fck"] ** (2 / 3) if c["fck"] <= 50 else 2.12 * math.log(1 + 0.11 * c["fck"])
-    fctd = 0.7 * fctm * 1000 / c["gamma_c"]
     As = math.pi * (c["phi_s"] / 1000) ** 2 / 4 / c["s_s"]
-    W0 = h ** 2 / 6
-    M_min = 0.8 * W0 * 1.3 * fctm * 1000                      # NBR 6118, 17.3.5.2.1
-    peso = c["gamma_conc"] * h
+    peso = c["gamma_muro"] * h
     u = lambda x: 2 * est["U"] / B * x / B                       # noqa: E731
-    terra = sigma_v(c, c["Hb"], q=0.0, total=True)
+    terra = sigma_v(c, c["Hp"], q=0.0, total=True)
     out = {}
     for nome, L in (("ponta", c["bp"]), ("talao", c["bt"])):
         if L <= 0:
@@ -236,31 +265,17 @@ def sapata(c, est):
             if pior is None or M > pior[1]:
                 pior = (V, M, cb["nome"])
         V, M = max(pior[0], 0.0), max(pior[1], 0.0)
-        Md, Vd = c["gamma_f"] * M, c["gamma_f"] * V
+        out[nome] = {"L": L, "V": V, "M": M, "caso": pior[2], **concreto(
+            c, h, d, As, c["gamma_f"] * M, c["gamma_f"] * V, f"Sapata ({NOMES[nome]})")}
+    return out
 
-        def As_nec(m):
-            k = 1 - 2 * m / (0.85 * fcd * d ** 2)
-            if k < 0:
-                raise ValueError(f"Sapata ({nome}): a altura é pequena para o momento. Aumente h_s.")
-            x = d * (1 - math.sqrt(k)) / 0.8
-            return m / (fyd * (d - 0.4 * x)), x
-        a_calc, x = As_nec(Md)
-        # mínimo: o do momento mínimo, e pelo menos 0,15% da seção (NBR 6118, 17.3.5.2.1)
-        a_min = max(As_nec(M_min)[0], 0.0015 * h)
-        xr = As * fyd / (0.8 * 0.85 * fcd)
-        MRd = As * fyd * (d - 0.4 * xr)
-        k = max(1.6 - d, 1.0)
-        rho = min(As / d, 0.02)
-        VRd1 = 0.25 * fctd * k * (1.2 + 40 * rho) * d          # NBR 6118, 19.4.1, sem estribos
-        out[nome] = {"L": L, "V": V, "M": M, "caso": pior[2], "Md": Md, "Vd": Vd, "x": x, "As": As, "As_calc": a_calc,
-                     "As_min": a_min, "As_nec": max(a_calc, a_min), "M_Rd": MRd, "V_Rd": VRd1, "k": k, "x_rd": xr,
-                     "ok_M": As >= max(a_calc, a_min) - 1e-12 and xr / d <= 0.45, "ok_V": Vd <= VRd1}
-    return {"partes": out, "fcd": fcd, "fyd": fyd, "fctm": fctm, "fctd": fctd, "M_min": M_min}
+
+NOMES = {"ponta": "ponta", "talao": "talão"}
 
 
 def calcular(c):
     e = estabilidade(c)
-    r = {"est": e, "diagrama": diagrama(c, c["H"]), "juntas": juntas(c), "sapata": sapata(c, e)}
+    r = {"est": e, "diagrama": diagrama(c, c["H"]), "juntas": juntas(c), "arranque": arranque(c), "sapata": sapata(c, e)}
     v = [("Tombamento", e["FS_tomb"], c["FS_tomb"], "min", e["ok_tomb"]),
          ("Deslizamento na base", e["FS_desl"], c["FS_desl"], "min", e["ok_desl"]),
          ("Excentricidade na base e/B", e["e_rel"], c["e_max"], "max", e["ok_e"])]
@@ -270,10 +285,12 @@ def calcular(c):
     s = max(r["juntas"], key=lambda j: j["Vd"] / j["V_Rd"])
     v += [(f"Flexocompressão da parede (junta {m['j']}), M_d/M_Rd", m["Md"] / m["M_Rd"], 1.0, "max", m["ok_M"]),
           (f"Cisalhamento da parede (junta {s['j']}), V_d/V_Rd", s["Vd"] / s["V_Rd"], 1.0, "max", s["ok_V"])]
-    for k, p in r["sapata"]["partes"].items():
-        n = {"ponta": "ponta", "talao": "talão"}[k]
-        v += [(f"Armadura da sapata ({n}), A_s,nec/A_s", p["As_nec"] / p["As"], 1.0, "max", p["ok_M"]),
-              (f"Cisalhamento da sapata ({n}), V_d/V_Rd1", p["Vd"] / p["V_Rd"], 1.0, "max", p["ok_V"])]
+    partes = [(f"da sapata ({NOMES[k]})", p) for k, p in r["sapata"].items()]
+    if r["arranque"]:
+        partes.insert(0, ("do arranque de concreto", r["arranque"]))
+    for n, p in partes:
+        v += [(f"Armadura {n}, A_s,nec/A_s", p["As_nec"] / p["As"], 1.0, "max", p["ok_M"]),
+              (f"Cisalhamento {n}, V_d/V_Rd1", p["Vd"] / p["V_Rd"], 1.0, "max", p["ok_V"])]
     r["quadro"] = [dict(zip(("nome", "valor", "limite", "tipo", "ok"), x)) for x in v]
     r["ok"] = all(x["ok"] for x in r["quadro"])
     return r

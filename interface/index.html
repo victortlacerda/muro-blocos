@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Muro de blocos</title>
+<style>
+body{font:15px/1.45 "Segoe UI",Arial,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;color:#1f2937}
+h1{font-size:24px;margin:0}h2{font-size:17px;margin:26px 0 8px;border-bottom:1px solid #d1d5db;padding-bottom:4px}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px 22px}
+.campo label{display:block;font-weight:600;font-size:14px}.campo small{display:block;color:#4b5563}
+input,select{font:inherit;padding:4px 6px;border:1px solid #9ca3af;border-radius:4px;box-sizing:border-box}
+.campo input{width:110px}.campo select{width:100%}
+.rolagem{overflow-x:auto}table{border-collapse:collapse;font-size:14px}td,th{border:1px solid #d1d5db;padding:4px 8px;text-align:left}
+th{background:#f3f4f6}#camadas input{width:90px}#camadas td:first-child input{width:170px}
+button{font:inherit;padding:7px 14px;margin:0 8px 8px 0;cursor:pointer;border:1px solid #6b7280;border-radius:4px;background:#fff}
+button.p{background:#1d4ed8;color:#fff;border-color:#1d4ed8}.ok{color:#047857;font-weight:600}.nok{color:#b91c1c;font-weight:600}
+pre{background:#f3f4f6;padding:10px;white-space:pre-wrap}
+</style></head><body>
+<h1>Muro de blocos</h1>
+<p>Muro de arrimo de blocos armados sobre sapata de concreto. O nome entre parênteses é o do campo no GEO5 Masonry Wall.</p>
+<p><button id="abrir">Abrir entrada</button><button id="salvar">Salvar entrada</button><input type="file" id="arq" accept=".json" hidden></p>
+<div class="campo"><label for="nome">Nome do projeto</label><input id="nome" style="width:320px"></div>
+<div id="quadros"></div>
+<h2>Camadas do solo (Soils / Profile)</h2>
+<p>De cima para baixo, a partir do topo do muro. E e ν só levam o perfil ao GEO5; o muro não depende deles.</p>
+<div class="rolagem"><table id="camadas"><thead></thead><tbody></tbody></table></div>
+<p><button id="mais">Acrescentar camada</button></p>
+<h2>Calcular</h2>
+<button id="calc" class="p">Calcular</button><button id="mem">Gerar memória sem o GEO5</button><button id="geo">Conferir no GEO5 e gerar memória</button>
+<p>Durante a conferência, o GEO5 abre na tela e trabalha sozinho: não mexa nas janelas dele.</p>
+<div id="saida" aria-live="polite"></div>
+<script src="app.js"></script></body></html>

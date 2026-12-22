@@ -21,7 +21,7 @@ class T(unittest.TestCase):
 
     def test_estabilidade_fechada(self):
         c = caso(); e = K.estabilidade(c); B = .5 + .29 + 1.3
-        W = [(22 * .29 * 2.4, .645), (25 * B * .4, B / 2), (18 * 2.4 * 1.3, B - .65)]
+        W = [(23 * .29 * 2.4, .645), (23 * B * .4, B / 2), (18 * 2.4 * 1.3, B - .65)]
         N, M = sum(w for w, _ in W), sum(w * x for w, x in W)
         self.assertAlmostEqual(e["N"], N, 6)
         self.assertAlmostEqual(e["FS_tomb"], M / e["empuxo"]["M"], 6)
@@ -51,6 +51,11 @@ class T(unittest.TestCase):
         c = caso(q=0); e = K.estabilidade(c); cb = e["casos_base"][0]
         F, M = K._integra(lambda s: K._tensao_linear(cb["N"], cb["e"], c["B"], s), c["B"], 4000)
         self.assertAlmostEqual(F, cb["N"], 2); self.assertAlmostEqual(M / F, cb["x"], 3)
+
+    def test_arranque(self):
+        r = K.calcular(caso(h=0.3, n_fiadas=10)); H = 2.3; Ka = math.tan(math.radians(29)) ** 2
+        self.assertAlmostEqual(r["arranque"]["V"], Ka * (18 * H * H / 2 + 10 * H), 6)
+        self.assertAlmostEqual(r["juntas"][0]["h"], 2.0); self.assertIsNone(K.calcular(caso())["arranque"])
 
     def test_campos_vazios_viram_erro(self):
         for k in ("fk", "psi", "gamma_M"):

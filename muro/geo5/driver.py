@@ -24,7 +24,7 @@ MODULOS = {   # nome no app -> executável e extensão nativa do GEO5
     "sheeting_design": ("SheetingDesign_5_EN.exe", ".gp1"),
     "slope_stability": ("SlopeStability_5_EN.exe", ".gst"),
     "nailed_slope": ("NailedSlope_5_EN.exe", ".ghr"),
-    "masonry_wall": ("MasonryWall_5_EN.exe", ".gmz"),
+    "masonry_wall": ("MasonryWall_5_EN.exe", ".grm"),
     "earth_pressures": ("EarthPressures_5_EN.exe", ".gtl"),
 }
 
