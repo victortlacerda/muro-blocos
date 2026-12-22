@@ -42,7 +42,7 @@ class Tela:
                 t0 = time.time()
                 while time.time() - t0 < 12:
                     time.sleep(0.4)
-                    for c in self.g.main.descendants():
+                    for c in self._tudo():
                         if c.class_name().lower().startswith("tsubform") and c.is_visible() and c.window_text().strip() == nome:
                             time.sleep(0.4)
                             self.sub = c
@@ -50,8 +50,30 @@ class Tela:
             self.g.log(f"  (o quadro {nome} não abriu; tentando de novo)")
         raise G.ErroGeo5(f"O quadro {nome} do Masonry Wall não abriu")
 
+    def _tudo(self):
+        from pywinauto.controls.hwndwrapper import InvalidWindowHandle
+        try:
+            return self.g.main.descendants()
+        except InvalidWindowHandle:
+            return []
+
     def ctrl(self, classe, onde=None):
-        return sorted([c for c in (onde or self.sub).descendants() if c.class_name() == classe and c.is_visible()], key=_pos)
+        from pywinauto.controls.hwndwrapper import InvalidWindowHandle
+        for k in range(20):                 # um controle que fecha durante a leitura faz o pywinauto falhar
+            try:
+                return sorted([c for c in (onde or self.sub).descendants() if c.class_name() == classe and c.is_visible()], key=_pos)
+            except InvalidWindowHandle:
+                time.sleep(0.3)
+        raise G.ErroGeo5("A tela do Masonry Wall não parou de mudar")
+
+    def esperar(self, classe, n, t=15):
+        """Controles de uma classe, quando já houver pelo menos n na tela."""
+        t0 = time.time()
+        while len(cs := self.ctrl(classe)) < n:
+            if time.time() - t0 > t:
+                raise G.ErroGeo5(f"O quadro não mostrou os campos esperados ({classe}: {len(cs)} de {n})")
+            time.sleep(0.3)
+        return cs
 
     def campos(self, onde=None):
         return [c for c in self.ctrl("TEnvTextInputControl", onde) if c.is_enabled()]
@@ -71,20 +93,28 @@ class Tela:
         self.erro()
 
     def digitar(self, campo, v, casas=2):
+        """Digita e lê de volta. Tecla perdida deixa o campo vazio ou com outro valor: digita de novo."""
         txt = f"{v:.{casas}f}".replace(".", ",") if casas else f"{v:g}"
         x = None
-        for _ in range(3):
+        for k in range(4):
             campo.click()
-            campo.type_keys("^a{BACKSPACE}" + txt + "{TAB}", set_foreground=True)
-            time.sleep(0.3)
-            self.erro()
+            time.sleep(0.15)
+            campo.type_keys("{HOME}+{END}{DEL}^a{BACKSPACE}" + txt + "{TAB}", set_foreground=True)
+            time.sleep(0.4)
             try:
-                x = float(campo.parent().window_text().replace(".", "").replace(",", "."))
+                self.erro()
+            except G.ErroGeo5:
+                if k == 3:
+                    raise
+                time.sleep(0.5)
+                continue
+            x = campo.parent().window_text().strip()
+            try:
+                if abs(float(x.replace(".", "").replace(",", ".")) - round(v, casas)) < 0.6 * 10 ** -casas:
+                    return
             except ValueError:
-                return
-            if abs(x - round(v, casas)) < 0.6 * 10 ** -casas:
-                return
-        raise G.ErroGeo5(f"O GEO5 ficou com {x} num campo em que o programa digitou {txt}")
+                pass
+        raise G.ErroGeo5(f"O GEO5 ficou com {x!r} num campo em que o programa digitou {txt}")
 
     def erro(self):
         m = self.g._visivel("TMsgBox")
@@ -104,13 +134,16 @@ class Tela:
         raise G.ErroGeo5("O diálogo do Masonry Wall não abriu")
 
     def botao(self, onde, *nomes):
-        for n in nomes:
-            for b in self.ctrl("TEnvButton", onde):
-                if b.window_text().replace("&", "").strip() == n:
-                    b.click()
-                    time.sleep(0.8)
-                    self.erro()
-                    return
+        t0 = time.time()
+        while time.time() - t0 < 12:            # a tela pode demorar a mostrar os botões
+            for n in nomes:
+                for b in self.ctrl("TEnvButton", onde):
+                    if b.window_text().replace("&", "").strip() == n:
+                        b.click()
+                        time.sleep(0.8)
+                        self.erro()
+                        return
+            time.sleep(0.4)
         raise G.ErroGeo5(f"Não achei o botão {nomes[0]}: {[b.window_text() for b in self.ctrl('TEnvButton', onde)]}")
 
 
@@ -225,8 +258,8 @@ def preencher(t, c):
     geometria(t, c, blocos(t, c))
     material(t, c)
     t.quadro("Foundation")
-    t.lista(t.ctrl("TEnvDropDown")[0], 1)           # input parameters of contact base-soil
-    t.lista(t.ctrl("TEnvDropDown")[1], 0)           # Input angle of friction base-soil
+    t.lista(t.esperar("TEnvDropDown", 1)[0], 1)           # input parameters of contact base-soil
+    t.lista(t.esperar("TEnvDropDown", 2)[1], 0)           # Input angle of friction base-soil
     t.digitar(t.campos()[0], c["psi"])
     t.digitar(t.campos()[1], c["a"])
     terreno(t, c)
@@ -235,17 +268,17 @@ def preencher(t, c):
         t.figura(1)
         t.digitar(t.campos()[0], c["zw"])
         if c["subpressao"] == "sim":
-            t.lista(t.ctrl("TEnvDropDown")[0], 1)   # linear
+            t.lista(t.esperar("TEnvDropDown", 1)[0], 1)   # linear
     if c["frente"] != "nenhuma":
         t.quadro("FF resistance")
         t.figura(1)
-        t.lista(t.ctrl("TEnvDropDown")[0], {"passivo": 0, "repouso": 1}[c["frente"]])
+        t.lista(t.esperar("TEnvDropDown", 2)[0], {"passivo": 0, "repouso": 1}[c["frente"]])
         solo = c["camadas"].index(K.camada(c, c["H"] - c["D"] / 2))
-        t.lista(t.ctrl("TEnvDropDown")[1], 1 + solo)        # a lista começa em "(not assigned)"
+        t.lista(t.esperar("TEnvDropDown", 2)[1], 1 + solo)        # a lista começa em "(not assigned)"
         t.digitar(t.campos()[0], c["D"])
     if c["empuxo"] == "repouso":
         t.quadro("Stage settings")
-        t.lista(t.ctrl("TEnvDropDown")[1], 1)
+        t.lista(t.esperar("TEnvDropDown", 2)[1], 1)
 
 
 def analises(t, c, foto):
@@ -256,7 +289,7 @@ def analises(t, c, foto):
         r = [x for x in t.ctrl("TEnvRadioButton") if x.window_text().startswith("Input bearing")][0]
         r.click()
         time.sleep(0.6)
-        t.lista(t.ctrl("TEnvDropDown")[0], 0)       # rectangle
+        t.lista(t.esperar("TEnvDropDown", 1)[0], 0)       # rectangle
         t.digitar(t.campos()[0], c["R"])
     foto("base")
     t.quadro("Dimensioning")

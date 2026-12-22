@@ -83,18 +83,43 @@ class Empuxo:
     horizontal: Rankine exato. Outros terrenos: método da cunha (cunha.py)."""
 
     def __init__(self, c, x0, hmax, inclinado=False):
-        """inclinado: empuxo ativo com a inclinação média do terreno (plano dentro do solo, no talão)."""
-        self.c, self.p, self.td = c, None, 0.0
+        """inclinado: empuxo ativo no talão, com tan δ = td (o menor entre a inclinação média do terreno e o que resulta
+        do plano inclinado do talão ao muro). vert: (componente vertical, posição a partir de x0); braco: fator do momento."""
+        self.c, self.p, self.td, self.vert, self.braco = c, None, 0.0, None, 1.0
         if not c["plano"]:
             ce = {**c, "terreno": c["terreno_empuxo"]}
-            self.td = cunha.inclinacao(ce, x0, hmax) if inclinado and c["empuxo"] == "ativo" else 0.0
-            self.p = cunha.perfil(ce, x0, hmax, c["empuxo"], td=self.td)
+            desce = any(b[1] < a[1] - 1e-9 for a, b in zip(ce["terreno"], ce["terreno"][1:]))
+            if inclinado and c["empuxo"] == "ativo":
+                self.td = cunha.inclinacao(ce, x0, hmax)
+                pl = cunha.plano_talao(ce, x0, hmax, math.atan(self.td))
+                if pl["td"] < self.td:
+                    self.td = pl["td"]
+                    if self.td < 0:                  # a tensão cresce desde a saída do plano inclinado, mais acima
+                        self.braco = max(pl["h"] / (hmax + cunha.y_terreno(ce["terreno"], x0)), 1.0)
+                else:
+                    pl = None
+                self.p = cunha.perfil(ce, x0, hmax, "ativo", td=self.td)
+                e = self.ate(hmax)
+                Fv = self.td * e["F_solo"]
+                # momento, em relação a x0, da força no plano inclinado menos o do peso de terra já contado
+                self.vert = (Fv, (pl["We"] * pl["xe"] - pl["V"] * e["M_solo"] / self.braco / max(e["F_solo"], 1e-9) / pl["ta"]) if pl else 0.0)
+                return
+            self.p = cunha.perfil(ce, x0, hmax, c["empuxo"])
+            if desce and c["q"]:
+                # terreno que desce: na parede, a sobrecarga não é aliviada (vale o maior dos dois empuxos)
+                com_q = self.p
+                self.p = cunha.perfil({**ce, "q": 0.0}, x0, hmax, c["empuxo"])
+                dq = lambda a, b: c["q"] * coef(camada(c, (a + b) / 2), c["empuxo"])      # noqa: E731
+                self.p["diag"] = [(a, s + dq(a, b), b, t + dq(a, b)) for a, s, b, t in self.p["diag"]]
+                if _soma(com_q["diag"], hmax)[0] > _soma(self.p["diag"], hmax)[0]:
+                    self.p = com_q
 
     def ate(self, h):
         if self.p is None:
             return esforcos_empuxo(self.c, h)
         tr = [(a, s1, min(b, h), s2) for a, s1, b, s2 in self.p["diag"] if a < h - 1e-9]
-        return _com_agua(self.c, h, *_soma(tr, h))
+        F, M = _soma(tr, h)
+        return _com_agua(self.c, h, F, M * self.braco)
 
     def diagrama(self, h):
         return diagrama(self.c, h) if self.p is None else self.p["diag"]
@@ -157,9 +182,9 @@ def estabilidade(c):
     H, B = c["H"], c["B"]
     emp = Empuxo(c, B - c["bp"] - c["t"], H, inclinado=c["bt"] > 0)
     e = emp.ate(H)
-    pesos, Fv = pesos_muro(c), emp.td * e["F_solo"]
-    if Fv:
-        pesos.append(("Componente vertical do empuxo", Fv, B))
+    pesos, (Fv, Mv) = pesos_muro(c), emp.vert or (0.0, 0.0)
+    if abs(Fv) > 0.005:
+        pesos.append(("Componente vertical do empuxo", Fv, B + Mv / Fv))
     U = GAMMA_W * max(H - _zw(c), 0.0) * B / 2 if c["subpressao"] == "sim" else 0.0
     M_U = U * 2 * B / 3                       # triangular, máxima no talão
     Pf = Mf = 0.0
@@ -352,7 +377,7 @@ def sapata(c, est):
                 V, M = _integra(lambda s: tens(L - s) - peso, L)
             else:
                 V, M = _integra(lambda s: W(s) + peso + cb["Q"] / L - tens(B - L + s), L)
-                V, M = V + est["Fv"], M + est["Fv"] * L          # componente vertical do empuxo, na ponta do talão
+                V, M = V + max(est["Fv"], 0.0), M + max(est["Fv"], 0.0) * L          # componente vertical do empuxo, na ponta do talão
             if pior is None or M > pior[1]:
                 pior = (V, M, cb["nome"])
         V, M = max(pior[0], 0.0), max(pior[1], 0.0)

@@ -98,7 +98,10 @@ class Geo5:
                             w.close()
                         except Exception:  # noqa: BLE001
                             pass
-                self.main.close()
+                import win32con
+                import win32gui
+                # PostMessage: o close() do pywinauto desiste quando aparece o "salvar?"
+                win32gui.PostMessage(self.main.handle, win32con.WM_CLOSE, 0, 0)
                 t0 = time.time()
                 while self.proc.poll() is None and time.time() - t0 < timeout:
                     mb = self._visivel("TMsgBox")
@@ -136,15 +139,15 @@ class Geo5:
         return False
 
     # ------------------------------------------------------------------ teclado e diálogos
-    def janelas(self):
+    def janelas(self, **filtro):
         """Janelas do GEO5. Uma janela que fecha durante a leitura faz o pywinauto falhar: lê de novo."""
         from pywinauto.controls.hwndwrapper import InvalidWindowHandle
         for _ in range(20):
             try:
-                return self.app.windows()
+                return self.app.windows(**filtro)
             except InvalidWindowHandle:
                 time.sleep(0.2)
-        return self.app.windows()
+        return self.app.windows(**filtro)
 
     def _modais(self):
         return [(w.class_name(), w.window_text()) for w in self.janelas()
@@ -155,7 +158,7 @@ class Geo5:
         try:
             import win32con
             import win32gui
-            for w in self.app.windows(visible_only=False):
+            for w in self.janelas(visible_only=False):
                 if w.class_name() == "TApplication" and win32gui.IsIconic(w.handle):
                     win32gui.ShowWindow(w.handle, win32con.SW_RESTORE)
                     time.sleep(1)
@@ -172,13 +175,15 @@ class Geo5:
             try:
                 return self.main.set_focus()
             except RuntimeError as e:
-                if "active desktop" not in str(e):
+                bloqueada = "active desktop" in str(e)          # "is not responding": o GEO5 ainda calcula ou redesenha
+                if not bloqueada and "not responding" not in str(e):
                     raise
                 if time.time() - t0 > espera:
-                    raise ErroGeo5("A tela do Windows está bloqueada: desbloqueie e rode de novo.") from None
+                    raise ErroGeo5("A tela do Windows está bloqueada: desbloqueie e rode de novo." if bloqueada
+                                   else "O GEO5 parou de responder.") from None
                 time.sleep(3)
 
-    def _teclas(self, seq, pausa=0.6, espera=15):
+    def _teclas(self, seq, pausa=0.6, espera=15, abriu=None):
         def livre():
             self._restaurar()
             self._fechar_avisos(msgbox=False)       # 'Restoring files' pode aparecer depois da janela principal
@@ -191,6 +196,8 @@ class Geo5:
         self._foco()
         time.sleep(0.3)
         for k, s in enumerate(seq):
+            if k and abriu is not None and abriu():      # o quadro esperado já abriu: não manda mais teclas
+                return
             if k:
                 try:
                     self.main.verify_enabled()
@@ -279,12 +286,17 @@ class Geo5:
                 break
             time.sleep(0.5)
 
-    def _menu(self, seq, abriu, tentativas=3, espera=6):
+    def _menu(self, seq, abriu, tentativas=3, espera=15):
         """Manda a sequência de teclas do menu e espera abriu() ficar verdadeiro. Se o Windows não deu o foco ao
         GEO5 (o usuário estava digitando em outra janela), a tecla se perde: fecha o que abriu (Esc) e tenta de novo."""
         from pywinauto.keyboard import send_keys
         for k in range(tentativas):
-            self._teclas(seq)
+            try:
+                self._teclas(seq, abriu=abriu if len(seq) > 1 else None)
+            except ErroGeo5:
+                if abriu():                       # o quadro pedido abriu com atraso e é ele que bloqueia a janela
+                    return True
+                raise
             t0 = time.time()
             while time.time() - t0 < espera:
                 if abriu():

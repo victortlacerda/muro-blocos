@@ -129,6 +129,42 @@ def inclinacao(c, x0, h):
     return td
 
 
+def plano_talao(c, x0, z, beta):
+    """Empuxo pelo plano inclinado do talão (o modelo do GEO5). A terra entre esse plano, para o lado do muro, e o plano
+    vertical x0 desce junto com a cunha, com atrito φ' e coesão c' no plano. Do equilíbrio dela sai tan δ no plano vertical:
+        V = [E + c·l·cosφ/cos(a − φ)]/tan(a − φ),    E·tan δ = V − We
+    a: ângulo do plano com a horizontal (Rankine, com o terreno em β); We: peso dessa terra, com a sobrecarga.
+    Devolve também a distância xe de We até x0, tan a e a altura h do plano. Com terreno horizontal, δ = 0 e V = We."""
+    pts, cm = c["terreno"], _cam(c, z - 1e-6)
+    ph, co = _phi(cm, "ativo")
+    b = min(max(beta, 0.0), ph)
+    a = math.pi / 4 + ph / 2 + (math.asin(min(math.sin(b) / math.sin(ph), 1.0)) - b) / 2 if ph else math.pi / 4
+    ta, n, We, Mw = math.tan(a), 400, 0.0, 0.0
+    h = z + max(y_terreno(pts, x0 - i * z / ta / 50) for i in range(51))
+    dx = h / ta / n
+    for i in range(n):
+        s = (i + .5) * dx
+        zb, y = z - s * ta, y_terreno(pts, x0 - s)
+        if zb + y > 0:
+            w = (peso_coluna(c, y, zb) + c["q"]) * dx
+            We, Mw, sf = We + w, Mw + w * s, s + dx / 2
+    k = co * sf / math.cos(a) * math.cos(ph) / math.cos(a - ph)
+
+    def erro(td):
+        E = max(empuxo_max(c, c["terreno"], x0, z, "ativo", td)[0], 1e-9)
+        V = (E + k) / math.tan(a - ph)
+        return E * td - V + We, V
+    lo, hi = -0.95, math.tan(ph)
+    for _ in range(16):
+        td = (lo + hi) / 2
+        if erro(td)[0] > 0:
+            hi = td
+        else:
+            lo = td
+    td = (lo + hi) / 2
+    return {"td": td, "V": erro(td)[1], "We": We, "xe": Mw / We, "ta": ta, "h": sf * ta}
+
+
 def perfil(c, x0, h, tipo, n=40, td=0.0):
     """E(z), do terreno no plano x0 até a profundidade h: devolve F, M em h e o diagrama por trechos."""
     z0 = -y_terreno(c["terreno"], x0)

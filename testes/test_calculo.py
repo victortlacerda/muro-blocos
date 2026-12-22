@@ -122,6 +122,13 @@ class T(unittest.TestCase):
         with self.assertRaises(C.ErroCaso):
             caso(terreno_tipo="inclinado", ter_s=1.2)
 
+    def test_terreno_que_desce_contra_relatorio_do_geo5(self):
+        """Terreno que desce 0,75 m em 1,50 m: o GEO5 deu Hact 20,32, N 86,94, FS 1,91 e 5,10, M 29,08 e V 30,74."""
+        c = caso(terreno_tipo="desce", ter_d=1.5, ter_s=2); r = K.calcular(c); e, j = r["est"], r["juntas"][0]
+        self.assertLess(e["delta"], 0); self.assertAlmostEqual(e["empuxo"]["F"] / 20.32, 1, delta=.12)
+        self.assertLess(e["FS_desl"], 1.91); self.assertLess(e["FS_tomb"], 5.10)
+        self.assertAlmostEqual(j["M"] / 29.08, 1, 1); self.assertAlmostEqual(j["V"] / 30.74, 1, 1)
+
     def test_empuxo_inclinado_contra_rankine(self):
         """Talude contínuo: com δ = β, a cunha dá Rankine, e o δ achado pelo programa é o próprio β."""
         s = 1 / math.tan(math.radians(20)); c = caso(terreno_tipo="inclinado", ter_s=s, q=0)

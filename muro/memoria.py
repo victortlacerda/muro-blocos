@@ -69,8 +69,11 @@ def montar(c, r, figs, geo=None):
         if c["terreno_empuxo"] != c["terreno"]:
             d.p("O degrau do terreno não alivia o empuxo no cálculo: a outra parede pode empurrar o solo entre as duas.")
         if e["Fv"]:
-            d.p(f"E é a parcela horizontal. O empuxo tem a inclinação média do terreno em cima da cunha crítica, δ = {br(e['delta'], 1)}°, "
-                "e a componente vertical E tan δ age na extremidade do talão. Na parede, o empuxo é horizontal.")
+            d.p(f"E é a parcela horizontal, e o empuxo faz o ângulo δ = {br(e['delta'], 1)}° com a horizontal. δ é o menor de dois valores: a "
+                "inclinação média do terreno em cima da cunha crítica e o que resulta do equilíbrio da terra entre o plano vertical e o plano "
+                "inclinado que sai do talão para o lado do muro, com atrito φ'. "
+                + ("O terreno desce atrás do muro, e por isso a componente vertical alivia a sapata e entra com sinal negativo. "
+                   if e["delta"] < 0 else "A componente vertical E tan δ entra nos pesos. ") + "Na parede, o empuxo é horizontal.")
         if e["theta"]:
             d.p(f"Na base da sapata, a superfície crítica tem θ = {br(e['theta'], 1)}°.")
     elif c["empuxo"] == "ativo":
