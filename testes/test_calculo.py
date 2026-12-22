@@ -129,6 +129,11 @@ class T(unittest.TestCase):
         self.assertLess(e["FS_desl"], 1.91); self.assertLess(e["FS_tomb"], 5.10)
         self.assertAlmostEqual(j["M"] / 29.08, 1, 1); self.assertAlmostEqual(j["V"] / 30.74, 1, 1)
 
+    def test_descida_que_termina_sobre_o_talao(self):
+        """A terra mais alta sobre o talão conta: δ < 0 e E maior que o de um terreno todo rebaixado."""
+        e = K.estabilidade(caso(terreno_tipo="desce", ter_d=.8, ter_s=1.6))
+        self.assertLess(e["delta"], -5); self.assertGreater(e["empuxo"]["F"], K.coef(caso()["camadas"][0], "ativo") * (9 * 2.3 ** 2 + 23) * 1.05)
+
     def test_empuxo_inclinado_contra_rankine(self):
         """Talude contínuo: com δ = β, a cunha dá Rankine, e o δ achado pelo programa é o próprio β."""
         s = 1 / math.tan(math.radians(20)); c = caso(terreno_tipo="inclinado", ter_s=s, q=0)
