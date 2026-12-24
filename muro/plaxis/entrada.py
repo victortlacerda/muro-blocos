@@ -46,6 +46,7 @@ CAMPOS = [
     ("q", G_CAR, "Sobrecarga q (Line load, qy)", "kPa", "Vertical, por metro de projeção horizontal, em todo o terreno atrás do muro.", True),
     ("dz_aterro", G_FAS, "Espessura máxima da camada de aterro", "m", "O aterro sobe em camadas, uma fase para cada. As divisas entre solos também separam as fases.", True),
     ("max_passos", G_FAS, "Máximo de passos por fase (Max steps)", "–", "Se uma fase parar antes do fim por falta de passos, aumente.", True),
+    ("passos_safety", G_FAS, "Passos da fase Safety (Max steps)", "–", "O PLAXIS usa todos. Aumente se a curva do ΣMsf não ficar horizontal. Cada passo é guardado e ocupa disco.", True),
     ("cont_lat", G_MOD, "Distância lateral do contorno (Model contour)", "× H", "Quanto o modelo vai além da sapata, para cada lado, em alturas do muro.", True),
     ("cont_fundo", G_MOD, "Profundidade do contorno (Model contour)", "× H", "Quanto o modelo desce abaixo da base, em alturas do muro. A última camada de solo vai até lá.", True),
     ("c_min", G_MOD, "Coesão mínima no PLAXIS (c'ref)", "kPa", "Solo com c' menor entra com este valor, para o cálculo convergir. Coesão a mais aumenta a resistência: use o menor valor que calcular.", True),
@@ -64,6 +65,8 @@ CAMPOS = [
     ("FS_desl", G_LIM, "FS mínimo ao deslizamento na base", "–", "Resistência da base dividida pela força horizontal, com as tensões lidas nas interfaces.", True),
     ("e_max", G_LIM, "Excentricidade máxima e/B", "–", "Limite da excentricidade da resultante na base, em fração da largura.", True),
     ("u_max", G_LIM, "Deslocamento máximo do topo", "% de H", "Limite do deslocamento horizontal do topo do muro. Vazio: o deslocamento é informado, sem limite.", False),
+    ("mec_min", G_LIM, "Movimento mínimo do muro na ruptura", "–", "Incremento de deslocamento do muro dividido pelo maior do modelo, no fim da Safety. "
+     "Abaixo disso, a ruptura é local e não passa pelo muro, e o programa avisa. Vazio: só informa.", False),
     ("R", G_LIM, "Capacidade de carga da fundação R", "kPa", "Capacidade última. Vazio: não compara. A ruptura da fundação já entra no ΣMsf.", False),
     ("FS_base", G_LIM, "FS mínimo da capacidade de carga", "–", "R / tensão na base. Só com R.", False),
     ("gamma_f", G_LIM, "Coeficiente de majoração γf", "–", "Multiplica os esforços lidos do PLAXIS no dimensionamento.", True),
@@ -107,9 +110,10 @@ def normalizar(d):
     for k, rot in (("nu_alv", "Poisson da alvenaria"), ("nu_conc", "Poisson do concreto"), ("hs_nu_ur", "Poisson νur")):
         if v[k] is not None and v[k] >= 0.5:
             raise ErroCaso(f"{rot}: tem de ser menor que 0,5")
-    if v["max_passos"] != int(v["max_passos"]):
-        raise ErroCaso("Máximo de passos por fase: tem de ser inteiro")
-    v["max_passos"] = int(v["max_passos"])
+    for k, rot in (("max_passos", "Máximo de passos por fase"), ("passos_safety", "Passos da fase Safety")):
+        if v[k] != int(v[k]):
+            raise ErroCaso(f"{rot}: tem de ser inteiro")
+        v[k] = int(v[k])
     extras = []
     for i, cm in enumerate(d.get("camadas") or [], 1):
         x = {k: C._n(cm, k, f"Camada {i}, {rot}") for k, rot in (("psi", "ψ"), ("Rinter", "Rinter"))}

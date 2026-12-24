@@ -73,6 +73,27 @@ class P(unittest.TestCase):
         c = caso(forma="dente", x1=.7, x2=.3, x3=.3); m, r, v, g = rodar(c)
         self.assertEqual(g.troca, [("Soil_" + str(next(i for i, q in enumerate(r["caso"]["regioes"], 1) if q["papel"] == "dente")), "Phase_1", "Concreto")])
 
+    def test_sobrecarga_passa_pelos_vertices_do_solo(self):
+        """Num talude, a linha da carga tem de ser partida onde as camadas de aterro encontram a superfície."""
+        import math
+        c = E.normalizar({**json.loads((R / "exemplos/exemplo_plaxis.json").read_text("utf-8")), "terreno_tipo": "sobe", "ter_d": 2, "ter_s": 2.5, "bt": 1.8})
+        k = M.montar_caso(c, "MC", "t")
+        self.assertGreater(len(k["cargas"]), 2)
+        pontas = {q[e] for q in k["cargas"] for e in "ab"}
+        for r in (r for r in k["regioes"] if r["papel"] == "aterro"):
+            for x, y in r["pts"]:
+                if any(q["a"][0] <= x <= q["b"][0] and abs((x - q["a"][0]) * (q["b"][1] - q["a"][1]) - (y - q["a"][1]) * (q["b"][0] - q["a"][0])) < 1e-5 for q in k["cargas"]):
+                    self.assertIn((x, y), pontas)
+        total = sum(-q["qy"] * math.dist(q["a"], q["b"]) for q in k["cargas"])
+        self.assertAlmostEqual(total, c["q"] * (k["terreno"][-1][0] - k["terreno"][0][0]), 3)
+
+    def test_ruptura_local_gera_aviso(self):
+        c = E.normalizar(json.loads((R / "exemplos/exemplo_plaxis.json").read_text("utf-8")))
+        res = {"caso": M.montar_caso(c, "MC", "t"), "FS": 1.6, "fases": []}
+        for razao, tem in ((.02, True), (.8, False)):
+            q = V.quadro(c, {**res, "mecanismo": {"razao": razao, "ponto_max": (5.0, 0.0)}})
+            self.assertEqual(any("ruptura é local" in a for a in q["avisos"]), tem)
+
     def test_fases_e_leitura(self):
         c = caso(q=10, D=.4); k = M.montar_caso(c, "HS", "x"); n = [f for f, _ in M.fases_previstas(k)]
         self.assertEqual(n[1:3] + n[-2:], ["F01_muro", "F02_solo_frente", f"F{len(n) - 2:02d}_sobrecarga", f"F{len(n) - 1:02d}_safety"])

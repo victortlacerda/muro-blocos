@@ -65,6 +65,8 @@
  "nu_conc": 0.2,
  "dz_aterro": 0.5,
  "max_passos": 1000,
+ "passos_safety": 100,
+ "mec_min": 0.1,
  "cont_lat": 4,
  "cont_fundo": 2.5,
  "c_min": 0.1,

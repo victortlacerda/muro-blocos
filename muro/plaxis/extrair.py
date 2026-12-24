@@ -126,14 +126,25 @@ def curva_msf(g_o, L, caso, log):
         curva["msf"].append(msf)
         curva["u_mm"].append(abs(u) * 1000)
         return True
-    t0, falhas, ultimo = time.time(), 0, -1
-    for k, st in enumerate(passos):
-        if falhas >= 5 or time.time() - t0 > 60:
+    # o Output lista todos os passos, mas só lê os guardados. Lê o começo inteiro, o resto espaçado, e sempre o último
+    t0 = time.time()
+    for st in passos[:-1][:30] + passos[30:-1:max(1, len(passos) // 60)]:
+        if time.time() - t0 > 60:
             break
-        falhas, ultimo = (0 if ler(st) else falhas + 1), k
-    if passos and ultimo < len(passos) - 1:
+        ler(st)
+    if passos:
         ler(passos[-1])
     return curva if curva["msf"] else None
+
+
+def mecanismo(g_o, L, caso):
+    """Maior incremento de deslocamento do muro e do modelo, no último passo da Safety: diz se a ruptura passa pelo muro."""
+    f = [f for f in g_o.Phases if ident(f).endswith("safety")][-1]
+    nos = L.solo(f, "X", "Y", "dUtot")
+    bp, t = caso["bp"], caso["t"]
+    muro = max(d for x, y, d in nos if bp + 1e-3 < x < bp + t - 1e-3 and y > -caso["Hp"] + 1e-3)
+    x, y, d = max(nos, key=lambda q: q[2])
+    return {"du_muro_mm": muro * 1000, "du_max_mm": d * 1000, "ponto_max": (x, y), "razao": muro / d if d else 0.0}
 
 
 def exportar_prints(g_o, pasta, log):
@@ -200,6 +211,10 @@ def extrair_caso(s_i, g_i, senha, pasta, host="localhost"):
         saida["curva_msf"] = curva_msf(g_o, L, caso, log)
     except Exception as e:  # noqa: BLE001
         saida["faltou"].append(f"curva ΣMsf: {str(e)[:200]}")
+    try:
+        saida["mecanismo"] = mecanismo(g_o, L, caso)
+    except Exception as e:  # noqa: BLE001
+        saida["faltou"].append(f"mecanismo na Safety: {str(e)[:200]}")
     saida["prints"], saida["log_api"] = exportar_prints(g_o, pasta, log), log
     with open(os.path.join(pasta, "resultados.json"), "w", encoding="utf-8") as fh:
         json.dump(saida, fh, ensure_ascii=False, indent=1)

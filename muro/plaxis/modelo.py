@@ -162,12 +162,17 @@ def montar_caso(c, modelo_solo, ident):
             for p, q in zip(ys, ys[1:]):
                 apoios.append({"a": (a[0], p), "b": (a[0], q), "etapa": next(k for k in range(n_et) if q <= niveis[k + 1] + 1e-9)})
 
-    # sobrecarga por metro de projeção horizontal: num trecho inclinado, q·cos β por metro de linha
+    # sobrecarga por metro de projeção horizontal: num trecho inclinado, q·cos β por metro de linha. A linha é partida nos
+    # vértices dos solos: uma linha que só passa perto de um vértice arredondado fica fora da malha, e o PLAXIS a ignora
     cargas = []
     if c["q"]:
+        vert = {p for r in regs if r["papel"] == "aterro" for p in r["pts"]}
         for a, b in zip(ter, ter[1:]):
             if b[0] - a[0] > 1e-6:
-                cargas.append({"a": a, "b": b, "qy": -c["q"] * (b[0] - a[0]) / math.dist(a, b)})
+                L, qy = math.dist(a, b), -c["q"] * (b[0] - a[0]) / math.dist(a, b)
+                meio = sorted(p for p in vert if a[0] + 1e-6 < p[0] < b[0] - 1e-6
+                              and abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / L < 1e-5)
+                cargas += [{"a": p, "b": q, "qy": qy} for p, q in zip([a] + meio, meio + [b])]
 
     # água: durante a obra, no nível da frente ou na base, o que for mais fundo; no fim, os dois níveis informados
     na = None
@@ -186,7 +191,7 @@ def montar_caso(c, modelo_solo, ident):
             "muro": {"gamma": c["gamma_muro"], "E_alv": c["E_alv"] * 1e6, "nu_alv": c["nu_alv"], "E_conc": c["E_conc"] * 1e6,
                      "nu_conc": c["nu_conc"]},
             "base": {"phi": c["psi"], "c": c["a"], "camada": cam_em(-H - 1e-3)}, "c_min": c["c_min"], "malha": MALHAS[c["malha"]],
-            "malha_nome": c["malha"], "max_passos": c["max_passos"],
+            "malha_nome": c["malha"], "max_passos": c["max_passos"], "passos_safety": c["passos_safety"],
             "H": H, "B": B, "Hp": Hp, "Hb": c["Hb"], "bp": bp, "tb": tb, "t": c["t"], "D": c["D"], "topo_solo_frente": -(H - c["D"]),
             "HS": {k: c[k] for k in ("hs_fator_Eoed", "hs_fator_Eur", "hs_m", "hs_pref", "hs_nu_ur")}}
 
@@ -370,7 +375,11 @@ class MuroPlaxis:
             nivel("fim", f)
         fs = nova(f, reset=True)
         definir(log, fs, "DeformCalcType", "Safety", ("CalculationType",))
-        opcional(log, "passos guardados na Safety", lambda: fs.setproperties("MaxStepsStored", 250), lambda: setattr(fs, "MaxStepsStored", 250))
+        # trocar o tipo de cálculo devolve os parâmetros ao padrão: os passos entram depois
+        n = caso["passos_safety"]
+        opcional(log, "passos", lambda: fs.Deform.setproperties("UseDefaultIterationParams", False))
+        tentar(log, "Max steps da Safety", lambda: fs.Deform.setproperties("MaxSteps", n))
+        opcional(log, "passos guardados na Safety", lambda: fs.setproperties("MaxStepsStored", n), lambda: setattr(fs, "MaxStepsStored", n))
         self.nomes["fases"] = [i for i, _ in self.fases]
 
     def calcular(self):

@@ -65,6 +65,11 @@ def quadro(c, res):
         item("FS global (ΣMsf)", res["FS"], c["FS_glob"], "min", "Safety")
     else:
         avisos.append("O FS global (ΣMsf) não foi lido.")
+    mec = res.get("mecanismo")
+    if mec and c["mec_min"] is not None and mec["razao"] < c["mec_min"]:
+        avisos.append(f"No fim da Safety o muro anda {100 * mec['razao']:.0f}% do maior incremento do modelo, que fica em x = "
+                      f"{mec['ponto_max'][0]:.2f} m, y = {mec['ponto_max'][1]:.2f} m".replace(".", ",")
+                      + ". A ruptura é local e o ΣMsf não é o do muro. O do muro é maior ou igual a ele.")
     if fases:
         pior = lambda f, m=max: m(((f(x), x["fase"]) for x in fases), key=lambda q: q[0])       # noqa: E731
         val, fa = pior(lambda x: x["base"]["FS_desl"], min)

@@ -149,6 +149,10 @@ def _resultados(d, c, caso, r, figs, varios):
         d.p("Na fase Safety, o PLAXIS divide c' e tan φ' do solo e das interfaces por um fator crescente, até a ruptura.")
         d.eq(rf"FS = \Sigma M_{{sf}} = \frac{{\tan\varphi'}}{{\tan\varphi'_{{red}}}} = \frac{{c'}}{{c'_{{red}}}} = {n(r['res']['FS'], 3)}")
     d.img(figs.get("msf"), "Curva da fase Safety: o FS vale quando ela fica horizontal")
+    mec = r["res"].get("mecanismo")
+    if mec:
+        d.p("No último passo, o maior incremento de deslocamento do muro dividido pelo maior do modelo mostra se a ruptura passa pelo muro:")
+        d.eq(rf"\frac{{\Delta u_{{muro}}}}{{\Delta u_{{max}}}} = \frac{{{n(mec['du_muro_mm'], 3)}}}{{{n(mec['du_max_mm'], 3)}}} = {n(mec['razao'])}")
     if not v["fases"]:
         return
     pior = lambda g: min(v["fases"], key=g)                # noqa: E731

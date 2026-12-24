@@ -119,7 +119,7 @@ class Output:
         # solo: grade; o muro anda como corpo rígido
         P = [(-10 + .1 * i, -9 + .1 * j) for i in range(301) for j in range(111)]
         u = {"X": lambda x, y: x, "Y": lambda x, y: y, "Ux": lambda x, y: -.001 * k + .0002 * k * -(y + 3),
-             "Uy": lambda x, y: -.002 * k + .0002 * k * x, "Utot": lambda x, y: .002 * k}[tipo.nome.split(".")[1]]
+             "Uy": lambda x, y: -.002 * k + .0002 * k * x, "Utot": lambda x, y: .002 * k, "dUtot": lambda x, y: .001}[tipo.nome.split(".")[1]]
         return [u(*p) for p in P]
 
 
