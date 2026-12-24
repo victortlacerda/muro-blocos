@@ -205,8 +205,8 @@ def _resultados(d, c, caso, r, figs, varios):
         p = g(f)
         d.h(2, nome)
         d.eq(rf"M_d = {n(p['Md'])}\ \mathrm{{kN \cdot m/m}}, \quad V_d = {n(p['Vd'])}\ \mathrm{{kN/m}} \quad (\gamma_f = {n(c['gamma_f'])})")
-        d.eq(rf"x = 1{{,}}25\,d\left(1 - \sqrt{{1 - \frac{{2M_d}}{{0{{,}}85 f_{{cd}} d^2}}}}\right) = {n(p['x'] * 100)}\ \mathrm{{cm}}, \quad "
-             rf"A_s = \frac{{M_d}}{{f_{{yd}}(d - 0{{,}}4x)}} = {n(p['As_calc'] * 1e4)}\ \mathrm{{cm^2/m}}")
+        d.eq(rf"x = 1{{,}}25\,d\left(1 - \sqrt{{1 - \frac{{2M_d}}{{0{{,}}85 f_{{cd}} d^2}}}}\right) = {n(p['x'] * 100)}\ \mathrm{{cm}}")
+        d.eq(rf"A_s = \frac{{M_d}}{{f_{{yd}}(d - 0{{,}}4x)}} = {n(p['As_calc'] * 1e4)}\ \mathrm{{cm^2/m}}")
         d.eq(rf"A_{{s,min}} = {n(p['As_min'] * 1e4)}\ \mathrm{{cm^2/m}}, \quad A_{{s,adotado}} = {n(p['As'] * 1e4)}\ \mathrm{{cm^2/m}}")
         d.eq(rf"V_{{Rd1}} = 0{{,}}25 f_{{ctd}}\,k\,(1{{,}}2 + 40\rho)\,d = {n(p['V_Rd'])}\ \mathrm{{kN/m}}")
         d.p(f"Fase {f['fase']}. " + ("Atende." if p["ok_M"] and p["ok_V"] else "NÃO atende."))
