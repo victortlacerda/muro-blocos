@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Muro de blocos no PLAXIS 2D</title>
+<style>
+body{font:15px/1.45 "Segoe UI",Arial,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;color:#1f2937}
+h1{font-size:24px;margin:0}h2{font-size:17px;margin:26px 0 8px;border-bottom:1px solid #d1d5db;padding-bottom:4px}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px 22px}
+.campo label{display:block;font-weight:600;font-size:14px}.campo small{display:block;color:#4b5563}
+input,select{font:inherit;padding:4px 6px;border:1px solid #9ca3af;border-radius:4px;box-sizing:border-box}
+.campo input{width:110px}.campo select{width:100%}
+.rolagem{overflow-x:auto}table{border-collapse:collapse;font-size:14px}td,th{border:1px solid #d1d5db;padding:4px 8px;text-align:left}
+th{background:#f3f4f6}#camadas input{width:90px}#camadas td:first-child input{width:170px}
+button{font:inherit;padding:7px 14px;margin:0 8px 8px 0;cursor:pointer;border:1px solid #6b7280;border-radius:4px;background:#fff}
+button.p{background:#1d4ed8;color:#fff;border-color:#1d4ed8}.ok{color:#047857;font-weight:600}.nok{color:#b91c1c;font-weight:600}
+.figuras{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.figuras button,.terrenos button{padding:4px;margin:0;line-height:0;border:2px solid #d1d5db}
+.terrenos{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.figuras button.ativa,.terrenos button.ativa{border-color:#1d4ed8;background:#dbeafe}
+.terreno-nome{color:#374151}.figura{grid-column:1/-1}.figura select{width:auto;max-width:100%}
+#tela3d{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}canvas{width:100%;height:auto;border:1px solid #d1d5db;border-radius:4px;touch-action:none;cursor:grab}
+#grupos label{margin-right:16px}[hidden]{display:none!important}
+#croqui svg{display:block;width:100%;height:auto;border:1px solid #d1d5db;border-radius:4px;background:#fff}
+.cotas-camada{position:absolute;inset:0;pointer-events:none}
+.cota{position:absolute;pointer-events:auto;display:flex;align-items:center;margin:0;padding:0 3px;background:rgba(255,255,255,.93);border:1px dashed #9ccaa3;border-radius:3px;color:#1b6e2a;font:12px/1.4 "Segoe UI",Arial,sans-serif;white-space:nowrap}
+.cota::before{content:attr(data-rot);white-space:pre}.cota::after{content:attr(data-un);margin-left:2px}
+.cota.so-leitura{border:0;color:#333;pointer-events:none}.cota.vazia{border:1px solid #c62828}
+.cota input{width:3ch;min-width:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:center}
+.cota:focus-within{border:1px solid #1d4ed8;outline:1px solid #1d4ed8}
+pre{background:#f3f4f6;padding:10px;white-space:pre-wrap}
+</style></head><body>
+<h1>Muro de blocos no PLAXIS 2D</h1>
+<p>Muro de arrimo de blocos armados sobre sapata de concreto. O nome entre parênteses é o do campo no PLAXIS 2D.</p>
+<p><button id="abrir">Abrir entrada</button><button id="salvar">Salvar entrada</button><input type="file" id="arq" accept=".json" hidden></p>
+<div class="campo"><label for="nome">Nome do projeto</label><input id="nome" style="width:320px"></div>
+<h2>Desenho do muro</h2>
+<div id="escolhas"></div>
+<p>Digite as medidas nas caixas verdes. Elas são os mesmos campos do formulário abaixo. Enquanto uma caixa está vazia, o desenho usa uma medida provisória.</p>
+<div id="croqui"></div>
+<p id="erroCroqui" class="nok" aria-live="polite"></p>
+<h2>Vista 3D</h2>
+<div id="tela3d"><canvas id="v3d" width="1000" height="520" tabindex="0" aria-label="Vista 3D do muro"></canvas>
+<div id="grupos"></div><p>Arraste para girar e use a roda para aproximar. O aterro aparece cortado, para mostrar a parede. Marque Armadura para ver as barras. O comprimento do bloco é só ilustrativo.</p></div>
+<div id="quadros"></div>
+<h2>Camadas do solo (Materials: Soil and interfaces)</h2>
+<p>De cima para baixo, a partir do topo do muro. A última camada vai até o fundo do modelo. Rinter reduz a resistência no contato do solo com o muro. Para a dilatância, é comum ψ = φ' − 30°, ou zero se φ' for menor que 30°.</p>
+<div class="rolagem"><table id="camadas"><thead></thead><tbody></tbody></table></div>
+<p><button id="mais">Acrescentar camada</button></p>
+<h2>Calcular</h2>
+<p><button id="calc">Conferir a entrada e ver as fases</button><button id="mem">Gerar memória só do modelo</button></p>
+<div class="grade">
+<div class="campo"><label for="cx_senha">Senha do servidor de scripts (Remote scripting server)</label><input id="cx_senha" type="password" autocomplete="off"><small>Não é gravada. Vazia: usa windows\senha_plaxis.txt ou a variável PLAXIS_PASSWORD.</small></div>
+<div class="campo"><label for="cx_porta">Porta do servidor</label><input id="cx_porta" inputmode="numeric"><small>A mesma do menu Expert do PLAXIS Input.</small></div>
+<div class="campo"><label for="cx_exe">Executável do PLAXIS 2D Input</label><input id="cx_exe" style="width:100%"></div>
+<div class="campo"><label for="cx_python">Pasta com o plxscripting</label><input id="cx_python" style="width:100%"></div>
+</div>
+<p><button id="abrir_plaxis">Abrir o PLAXIS</button><button id="geo" class="p">Calcular no PLAXIS e gerar memória</button></p>
+<p>O cálculo usa o PLAXIS que estiver aberto nessa porta e começa um projeto novo nele. Salve antes o que estiver aberto.</p>
+<div id="saida" aria-live="polite"></div>
+<script src="terrenos.js"></script><script src="cotas.js"></script><script src="vista3d.js"></script><script src="app.js"></script></body></html>

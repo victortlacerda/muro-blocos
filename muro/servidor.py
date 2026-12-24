@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from . import calculo, caso, fluxo, geometria
@@ -15,16 +17,52 @@ TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 ESTADO = {"rodando": False, "log": [], "pasta": None, "erro": None}
 PASTA_EXE = None
+PROGRAMA = "geo5"
 
 
-def _rodar(entrada, geo5):
+def _rodar(entrada, no_programa, conexao=None):
+    """no_programa: calcula também no GEO5 ou no PLAXIS, conforme o programa aberto."""
     try:
-        r = fluxo.executar(entrada, geo5, PASTA_EXE, log=lambda s: ESTADO["log"].append(str(s)))
+        log = lambda s: ESTADO["log"].append(str(s))       # noqa: E731
+        if PROGRAMA == "plaxis":
+            from .plaxis import fluxo as FP
+            r = FP.executar(entrada, no_programa, conexao, log)
+        else:
+            r = fluxo.executar(entrada, no_programa, PASTA_EXE, log)
         ESTADO["pasta"] = r["pasta"].name
     except Exception as e:  # noqa: BLE001
         ESTADO["erro"] = str(e)
     finally:
         ESTADO["rodando"] = False
+
+
+def _abrir_plaxis(cx):
+    """Abre o PLAXIS com o servidor de scripts, fora da árvore deste processo: ele continua aberto se este programa fechar."""
+    from .plaxis.api import ler_senha
+    from .plaxis.entrada import CONEXAO
+    exe = cx.get("exe") or CONEXAO["exe"]
+    if not Path(exe).is_file():
+        raise ValueError(f"Executável do PLAXIS não encontrado: {exe}")
+    cmd = [exe, f"--AppServerPort={int(cx.get('porta') or CONEXAO['porta'])}", f"--AppServerPassword={ler_senha(cx.get('senha'))}"]
+    base = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    try:
+        subprocess.Popen(cmd, creationflags=base | subprocess.CREATE_BREAKAWAY_FROM_JOB, close_fds=True)
+    except OSError:
+        subprocess.Popen(cmd, creationflags=base, close_fds=True)
+
+
+def _vista(d):
+    d, faltam = geometria.provisorio(d)
+    if PROGRAMA == "plaxis":
+        from .plaxis import entrada as EP
+        nums = {k for k, *_ in EP.CAMPOS}
+        c = caso.normalizar({**d, "empuxo": "ativo", "frente": "nenhuma", "subpressao": "nao"})
+        c["D"] = min(float(d.get("D") or 0), c["H"])
+        c["zwf"] = float(d["zwf"]) if d.get("zwf") not in (None, "") and c["zw"] is not None else None
+        faltam = [k for k in faltam if k in nums]
+    else:
+        c = caso.normalizar(d)
+    return {**geometria.vista3d(c), "esquema": geometria.esquema(c), "faltam": faltam}
 
 
 class Tratador(BaseHTTPRequestHandler):
@@ -49,6 +87,11 @@ class Tratador(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         u = unquote(urlparse(self.path).path)
+        if u == "/api/campos" and PROGRAMA == "plaxis":
+            from .plaxis import entrada as EP
+            return self._json({"programa": PROGRAMA, "campos": EP.CAMPOS, "camada": EP.CAMADA, "opcoes": EP.OPCOES, "quando": EP.QUANDO,
+                               "quadro_terreno": EP.G_TER, "conexao": EP.CONEXAO,
+                               "exemplo": caso.ler(fluxo.RAIZ / "exemplos/exemplo_plaxis.json")})
         if u == "/api/campos":
             return self._json({"campos": caso.CAMPOS, "camada": caso.CAMADA, "opcoes": caso.OPCOES, "quando": caso.QUANDO,
                                "exemplo": caso.ler(fluxo.RAIZ / "exemplos/exemplo_generico.json")})
@@ -56,7 +99,7 @@ class Tratador(BaseHTTPRequestHandler):
             return self._json(ESTADO)
         if u.startswith("/resultados/"):
             return self._arquivo(fluxo.RESULTADOS, u[len("/resultados/"):])
-        return self._arquivo(INTERFACE, "index.html" if u == "/" else u.lstrip("/"))
+        return self._arquivo(INTERFACE, ("plaxis.html" if PROGRAMA == "plaxis" else "index.html") if u == "/" else u.lstrip("/"))
 
     def do_POST(self):  # noqa: N802
         # só a própria página pode mandar calcular
@@ -65,26 +108,34 @@ class Tratador(BaseHTTPRequestHandler):
         try:
             d = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
             if self.path == "/api/vista":
-                d, faltam = geometria.provisorio(d)
-                c = caso.normalizar(d)
-                return self._json({**geometria.vista3d(c), "esquema": geometria.esquema(c), "faltam": faltam})
+                return self._json(_vista(d))
+            if PROGRAMA == "plaxis" and self.path == "/api/calcular":
+                from .plaxis.fluxo import conferir
+                return self._json(conferir(d))
+            if PROGRAMA == "plaxis" and self.path == "/api/abrir_plaxis":
+                _abrir_plaxis(d)
+                return self._json({"ok": True})
             if self.path == "/api/calcular":
                 return self._json(calculo.calcular(caso.normalizar(d)))
             if self.path == "/api/memoria":
                 if ESTADO["rodando"]:
                     return self._json({"erro": "Já há um cálculo em andamento"}, 409)
-                caso.normalizar(d["entrada"])
+                if PROGRAMA == "plaxis":
+                    from .plaxis import entrada as EP
+                    EP.normalizar(d["entrada"])
+                else:
+                    caso.normalizar(d["entrada"])
                 ESTADO.update(rodando=True, log=[], pasta=None, erro=None)
-                threading.Thread(target=_rodar, args=(d["entrada"], bool(d["geo5"])), daemon=True).start()
+                threading.Thread(target=_rodar, args=(d["entrada"], bool(d["programa"]), d.get("conexao")), daemon=True).start()
                 return self._json({"ok": True})
-        except (ValueError, KeyError) as e:
+        except (ValueError, KeyError, RuntimeError) as e:
             return self._json({"erro": str(e)}, 400)
         return self._json({"erro": "não encontrado"}, 404)
 
 
-def servir(porta, abrir=True, pasta_exe=None):
-    global PASTA_EXE
-    PASTA_EXE = pasta_exe
+def servir(porta, abrir=True, pasta_exe=None, programa="geo5"):
+    global PASTA_EXE, PROGRAMA
+    PASTA_EXE, PROGRAMA = pasta_exe, programa
     srv = ThreadingHTTPServer(("127.0.0.1", porta), Tratador)
     url = f"http://127.0.0.1:{porta}/"
     print(f"Muro de blocos: {url} (feche esta janela para encerrar)")

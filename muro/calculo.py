@@ -296,26 +296,30 @@ def _empuxos_parede(c):
     return {False: Empuxo(c, 0.0, c["Hp"]), True: Empuxo(c, c["t2"] - c["t"], c["Hp"]) if c["n2"] else None}
 
 
+def verificar_junta(c, j, h, t, N, M, V, dM):
+    """Flexocompressão e cisalhamento da junta j, a h do topo, com largura t. M vem do empuxo e dM das cargas verticais."""
+    esb = h / t
+    if esb > 27:
+        raise ValueError(f"Esbeltez h/t = {esb:.1f} maior que 27: a EN 1996-1-1 não permite. Aumente o bloco.")
+    # console: comprimento de flambagem de 2h
+    M2 = N * (2 * h) ** 2 / (2000 * t) if esb > 12 else 0.0
+    # o alívio do peso (dM < 0) não é majorado
+    Md, Vd = max(c["gamma_f"] * M + (c["gamma_f"] if dM > 0 else 1) * dM, 0.0) + M2, c["gamma_f"] * V
+    r = resistencia_flexao(c, N, t)
+    d = t - (c["t"] - c["d_v"])
+    rho = r["As"] / d
+    fvd = min(c["fvk"] + 17.5 * rho, 0.7) * 1000 / c["gamma_M"]
+    return {"j": j, "h": h, "t": t, "d": d, "N": N, "M": M, "dM": dM, "V": V, "esbeltez": esb, "M2": M2, "Md": Md,
+            "Vd": Vd, "rho": rho, "fvd": fvd, "V_Rd": fvd * d, **r, "ok_M": Md <= r["M_Rd"], "ok_V": Vd <= fvd * d}
+
+
 def juntas(c, emps):
     """Verificação de cada junta horizontal, da 1 (concreto-primeira fiada) até a do topo."""
     out = []
     for j in range(1, c["n_fiadas"] + 1):
         h = round(c["Hb"] - (j - 1) * c["h_bloco"], 6)
         t = c["t2"] if c["n2"] and j <= c["n2"] else c["t"]
-        N, M, V, dM = _acoes_parede(c, emps, h, t)
-        esb = h / t
-        if esb > 27:
-            raise ValueError(f"Esbeltez h/t = {esb:.1f} maior que 27: a EN 1996-1-1 não permite. Aumente o bloco.")
-        # console: comprimento de flambagem de 2h
-        M2 = N * (2 * h) ** 2 / (2000 * t) if esb > 12 else 0.0
-        # o alívio do peso (dM < 0) não é majorado
-        Md, Vd = max(c["gamma_f"] * M + (c["gamma_f"] if dM > 0 else 1) * dM, 0.0) + M2, c["gamma_f"] * V
-        r = resistencia_flexao(c, N, t)
-        d = t - (c["t"] - c["d_v"])
-        rho = r["As"] / d
-        fvd = min(c["fvk"] + 17.5 * rho, 0.7) * 1000 / c["gamma_M"]
-        out.append({"j": j, "h": h, "t": t, "d": d, "N": N, "M": M, "dM": dM, "V": V, "esbeltez": esb, "M2": M2, "Md": Md,
-                    "Vd": Vd, "rho": rho, "fvd": fvd, "V_Rd": fvd * d, **r, "ok_M": Md <= r["M_Rd"], "ok_V": Vd <= fvd * d})
+        out.append(verificar_junta(c, j, h, t, *_acoes_parede(c, emps, h, t)))
     return out
 
 

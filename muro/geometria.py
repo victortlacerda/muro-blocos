@@ -178,6 +178,8 @@ def esquema(c):
         k.append(("D", "v", H - c["D"], H, 0, 3))
     if c["zw"]:
         k.append(("zw", "v", 0, c["zw"], x2, 1))
+    if c.get("zwf"):
+        k.append(("zwf", "s", (x1, c["zwf"]), (x1, c["zwf"]), 0, 0))
     if c["ter_h"]:
         k.append(("ter_h", "v", 0, c["ter_h"], xm, -1))
     P = [(xm + x, -y) for x, y in tr]
@@ -206,5 +208,5 @@ def esquema(c):
             k.append(("ter_z2", "v", min(zs[-1], z2), max(zs[-1], z2), xs[-1], -1))
     x2 = max([x2] + [q[3] + .1 * H for q in k if q[1] == "h"])
     return {"solo": [[cor, p] for _, cor, p in solo(c)], "muro": [[cor, p] for _, cor, p in muro(c)],
-            "terreno": P[:-1] + [(x2, -y_terreno(tr, x2 - xm))], "zw": c["zw"], "xm": xm, "q": c["q"],
+            "terreno": P[:-1] + [(x2, -y_terreno(tr, x2 - xm))], "zw": c["zw"], "zwf": c.get("zwf"), "xm": xm, "q": c["q"],
             "limites": [x1, x2, topo, fundo], "cotas": k, "total": {"B": B, "H": H}}

@@ -1,4 +1,8 @@
-# Muro de blocos · GEO5 2024 Masonry Wall
+# Muro de blocos
+
+Dois programas com a mesma geometria: `PROGRAMA_GEO5.bat` (GEO5 2024 Masonry Wall) e `PROGRAMA_PLAXIS.bat` (PLAXIS 2D 2024.2).
+
+## GEO5
 
 Muro de arrimo de blocos armados sobre sapata de concreto: entrada, cálculo manual e memória em estilo ABNT.
 
@@ -26,3 +30,17 @@ descrito no começo de `muro/geo5/masonry.py`. Enquanto ele roda, não use o mou
 * A adesão na base age na largura B − 2|e|, como no GEO5.
 * Com água, o GEO5 não conta o peso da água sobre o talão. A tabela de comparação segue a convenção dele.
 * O dente da sapata entra só com o peso no cálculo manual.
+
+## PLAXIS 2D
+
+* `PROGRAMA_PLAXIS.bat`: interface no navegador. `python programa_plaxis.py --entrada exemplos/exemplo_plaxis.json`: direto pelo terminal.
+* Senha do servidor de scripts: na tela, em `windows/senha_plaxis.txt` (fora do git) ou na variável `PLAXIS_PASSWORD`.
+* `muro/plaxis/`: `entrada.py` (campos), `modelo.py` (regiões, interfaces e fases), `extrair.py` (Output), `contato.py` (tensões das
+  interfaces viram N, V e M por equilíbrio), `verificar.py`, `croquis.py`, `memoria.py`, `trava.py` (vez no PLAXIS).
+* Modelo: parede, sapata e dente são volumes elásticos Non-porous, com interfaces Custom em todo o contorno. O terreno começa na cota
+  da base (K0 procedure) e o aterro sobe em camadas. Depois vêm a sobrecarga, a água e a Safety.
+* O contorno do muro é percorrido num sentido só. O sinal do cisalhamento lido no Output é o que fecha o equilíbrio do muro, e o
+  resíduo sai na memória.
+* Não há FS ao tombamento, escolha de empuxo ativo ou em repouso, nem corte em terreno natural.
+* `python testes/rodar.py`: todos os testes, em paralelo. Os do PLAXIS usam um `plxscripting` falso (`testes/fakes`), com as tensões do
+  cálculo analítico. `python testes/simular_plaxis.py` gera a memória completa assim.

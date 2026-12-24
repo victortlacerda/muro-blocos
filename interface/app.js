@@ -48,6 +48,7 @@ function croqui(m, faltam) {
   s += m.solo.map(([c, p]) => pol(p, c, .3)).join("") + m.muro.map(([c, p]) => pol(p, c, .9)).join("");
   s += `<polyline points="${m.terreno.map(([x, z]) => X(x).toFixed(1) + "," + Z(z).toFixed(1)).join(" ")}" fill="none" stroke="#7a5b16" stroke-width="1.6"/>`;
   if (m.zw !== null) s += `<line x1="${X(m.xm)}" x2="${X(x2)}" y1="${Z(m.zw)}" y2="${Z(m.zw)}" stroke="#1f77ff" stroke-width="1.3" stroke-dasharray="7 4"/>`;
+  if (m.zwf != null) s += `<line x1="${X(x1)}" x2="${X(0)}" y1="${Z(m.zwf)}" y2="${Z(m.zwf)}" stroke="#1f77ff" stroke-width="1.3" stroke-dasharray="7 4"/><line x1="${X(0)}" x2="${X(m.xm)}" y1="${Z(m.zwf)}" y2="${Z(m.zw)}" stroke="#1f77ff" stroke-width="1.3" stroke-dasharray="7 4"/>`;
   const cx = [];
   for (const [campo, tipo, a, b, base, fila] of m.cotas) {
     const un = def.campos.find((c) => c[0] === campo)?.[3], rot = ROT[campo] ?? campo.replace("ter_", "");
@@ -99,7 +100,7 @@ function montar() {
   }
   for (const [k, q, rot, un, exp, ob] of def.campos) (g[q] ??= []).push(
     `<div class="campo"><label for="${k}">${esc(rot)}</label><input id="${k}" inputmode="decimal"> ${esc(un)}<small>${esc(exp)}${ob || k in def.quando ? "" : " (opcional)"}</small></div>`);
-  g.Terrain.push('<div class="campo figura"><label for="terreno_pts">Pontos do terreno</label><input id="terreno_pts" style="width:100%;max-width:420px"><small>Distância da face de trás do muro e cota acima do topo, em metros. Separe os pontos com ponto e vírgula. Dois pontos com a mesma distância fazem um degrau. Exemplo: 2 0; 5 1,5; 8 1,5</small></div>');
+  g[def.quadro_terreno ?? "Terrain"].push('<div class="campo figura"><label for="terreno_pts">Pontos do terreno</label><input id="terreno_pts" style="width:100%;max-width:420px"><small>Distância da face de trás do muro e cota acima do topo, em metros. Separe os pontos com ponto e vírgula. Dois pontos com a mesma distância fazem um degrau. Exemplo: 2 0; 5 1,5; 8 1,5</small></div>');
   $("quadros").innerHTML = Object.entries(g).map(([q, c]) => `<h2>${esc(q)}</h2><div class="grade">${c.join("")}</div>`).join("");
   figuras($("forma"), iconeMuro);
   figuras($("terreno_tipo"), Terrenos.icone);
@@ -139,17 +140,25 @@ function ler() {
 const erro = (e) => { $("saida").innerHTML = `<p class="nok">${esc(e.message)}</p>`; };
 const travar = (b) => ["calc", "mem", "geo"].forEach((i) => { $(i).disabled = b; });
 
+const conexao = () => def.conexao ? Object.fromEntries(["senha", ...Object.keys(def.conexao)].map((k) => [k, $("cx_" + k).value.trim()])) : undefined;
+function fases(r) {
+  $("saida").innerHTML = '<p class="ok">A entrada está completa.</p><div class="rolagem"><table><tr><th>Fase</th><th>O que acontece</th></tr>'
+    + r.fases.map((f) => `<tr><td>${esc(f[0])}</td><td>${esc(f[1])}</td></tr>`).join("") + "</table></div>"
+    + (r.referencia.length ? "<p>Cálculo analítico, só como referência: " + r.referencia.map(([n, v]) => `${esc(n)} ${br(v)}`).join("; ") + ".</p>" : "")
+    + (r.aviso ? `<p class="nok">O cálculo analítico de referência não fecha: ${esc(r.aviso)}</p>` : "");
+}
 async function calcular() {
   try {
     const r = await api("/api/calcular", ler());
+    if (r.fases) return fases(r);
     $("saida").innerHTML = '<div class="rolagem"><table><tr><th>Verificação</th><th>Calculado</th><th>Limite</th><th>Situação</th></tr>' + r.quadro.map((q) =>
       `<tr><td>${esc(q.nome)}</td><td>${br(q.valor)}</td><td>${q.tipo === "min" ? "≥" : "≤"} ${br(q.limite)}</td><td class="${q.ok ? "ok" : "nok"}">${q.ok ? "atende" : "não atende"}</td></tr>`).join("") + "</table></div>"
       + (r.est.ok_base == null ? "<p>Capacidade de carga da fundação não verificada: R não foi informada.</p>" : "");
   } catch (e) { erro(e); }
 }
-async function memoria(geo5) {
+async function memoria(programa) {
   try {
-    await api("/api/memoria", {entrada: ler(), geo5});
+    await api("/api/memoria", {entrada: ler(), programa, conexao: programa ? conexao() : undefined});
     travar(true);
     let s;
     do {
@@ -166,6 +175,9 @@ $("mais").onclick = () => linha();
 $("calc").onclick = calcular;
 $("mem").onclick = () => memoria(false);
 $("geo").onclick = () => memoria(true);
+if ($("abrir_plaxis")) $("abrir_plaxis").onclick = async () => {
+  try { await api("/api/abrir_plaxis", conexao()); $("saida").innerHTML = "<p>Abrindo o PLAXIS. Espere a janela dele aparecer antes de calcular.</p>"; } catch (e) { erro(e); }
+};
 $("abrir").onclick = () => $("arq").click();
 $("arq").onchange = async (ev) => { try { preencher(JSON.parse(await ev.target.files[0].text())); } catch (e) { erro(e); } ev.target.value = ""; };
 $("salvar").onclick = () => {
@@ -175,4 +187,4 @@ $("salvar").onclick = () => {
     a.download = ($("nome").value || "muro") + ".json"; a.click();
   } catch (e) { erro(e); }
 };
-api("/api/campos").then((d) => { def = d; montar(); preencher(d.exemplo); }).catch(erro);
+api("/api/campos").then((d) => { def = d; montar(); for (const [k, v] of Object.entries(d.conexao ?? {})) $("cx_" + k).value = v; preencher(d.exemplo); }).catch(erro);

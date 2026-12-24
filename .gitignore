@@ -2,3 +2,7 @@ resultados/
 __pycache__/
 *.pyc
 testes_geo5/
+windows/senha_plaxis.txt
+*.p2dx
+*.p2dxlog
+*.p2dxdat/
