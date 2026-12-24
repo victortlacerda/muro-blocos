@@ -179,7 +179,7 @@ def esquema(c):
     if c["zw"]:
         k.append(("zw", "v", 0, c["zw"], x2, 1))
     if c.get("zwf"):
-        k.append(("zwf", "s", (x1, c["zwf"]), (x1, c["zwf"]), 0, 0))
+        k.append(("zwf", "s", (x1, c["zwf"] - .15 * H), (x1, c["zwf"] - .15 * H), 0, 0))
     if c["ter_h"]:
         k.append(("ter_h", "v", 0, c["ter_h"], xm, -1))
     P = [(xm + x, -y) for x, y in tr]
