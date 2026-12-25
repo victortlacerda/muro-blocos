@@ -114,6 +114,10 @@ def montar(c, caso, res, ref, figs):
     if caso["agua"]:
         d.p(f"O nível d'água fica a {br(c['zw'])} m de profundidade atrás do muro e a {br(c['zwf'])} m na frente. Entre a face de trás e a ponta "
             "da sapata, a linha é reta. As poropressões são hidrostáticas a partir dela, sem cálculo de fluxo.")
+    for r in res:
+        if r["res"].get("sem_arco"):
+            d.p(f"No modelo {r['modelo']}, o cálculo destas fases foi refeito com o Arc-length control desligado, porque o avanço da carga parou "
+                f"sem o solo desabar: {', '.join(r['res']['sem_arco'])}.")
 
     if res:
         r = min(res, key=folga)

@@ -87,6 +87,14 @@ class P(unittest.TestCase):
         total = sum(-q["qy"] * math.dist(q["a"], q["b"]) for q in k["cargas"])
         self.assertAlmostEqual(total, c["q"] * (k["terreno"][-1][0] - k["terreno"][0][0]), 3)
 
+    def test_carga_que_nao_avanca_refaz_sem_arc_length(self):
+        easy.TRAVA = "Phase_3"
+        try:
+            _, r, v, _ = rodar(caso(q=10))
+        finally:
+            easy.TRAVA = None
+        self.assertEqual(r["sem_arco"], [r["fases"][2]["nome"]]); self.assertEqual(r["FS"], 1.55)
+
     def test_ruptura_local_gera_aviso(self):
         c = E.normalizar(json.loads((R / "exemplos/exemplo_plaxis.json").read_text("utf-8")))
         res = {"caso": M.montar_caso(c, "MC", "t"), "FS": 1.6, "fases": []}

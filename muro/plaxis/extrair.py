@@ -206,7 +206,7 @@ def extrair_caso(s_i, g_i, senha, pasta, host="localhost"):
     with open(os.path.join(pasta, "modelo_info.json"), encoding="utf-8") as fh:
         info = json.load(fh)
     caso, log = info["caso"], []
-    saida = {"id": info["id"], "caso": caso, "FS": info.get("FS"), "t_calc_s": info.get("t_calc_s"), "fases": [], "faltou": []}
+    saida = {"id": info["id"], "caso": caso, "FS": info.get("FS"), "t_calc_s": info.get("t_calc_s"), "sem_arco": info.get("sem_arco", []), "fases": [], "faltou": []}
     calc = [f for f in list(g_i.Phases)[1:] if str(valor(getattr(f, "CalculationResult", ""))) in ("1", "OK", "True")]
     if not calc:
         raise RuntimeError("nenhuma fase calculada neste projeto")

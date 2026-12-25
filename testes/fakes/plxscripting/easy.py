@@ -3,6 +3,7 @@ Serve para conferir o fluxo (montar, calcular, ler, verificar) sem o PLAXIS. Os 
 from pathlib import Path
 
 LOG = []
+TRAVA = None        # nome da fase que para com LogInfo 103 enquanto o Arc-length control estiver ligado
 CAMPO = None        # o teste define: função (fase, x, y, tangente) -> (tensão total, efetiva, cisalhamento), compressão positiva
 
 
@@ -67,7 +68,8 @@ class Input:
 
     def calculate(self):
         for p in self.Phases:
-            p.CalculationResult = "1"
+            trava = p.Name == TRAVA and getattr(p.Deform, "ArcLengthControl", "On") == "On"
+            p.CalculationResult, p.LogInfo = ("2", "103") if trava else ("1", "0")
         assert self.Phases[-1].DeformCalcType == "Safety"
         self.Phases[-1].Reached.SumMsf = 1.55
 

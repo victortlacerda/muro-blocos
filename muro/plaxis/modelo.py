@@ -215,7 +215,7 @@ def fases_previstas(caso):
 class MuroPlaxis:
     def __init__(self, s_i, g_i):
         self.s_i, self.g_i = s_i, g_i
-        self.log, self.nomes = [], {}
+        self.log, self.nomes, self.sem_arco = [], {}, []
 
     # ------------------------------------------------------------ materiais
     def _solo(self, m, caso, ident=None, phi=None, coesao=None, psi=None, rinter=None):
@@ -385,6 +385,15 @@ class MuroPlaxis:
     def calcular(self):
         t0 = time.time()
         tentar(self.log, "calcular", lambda: self.g_i.calculate())
+        # LogInfo 103: o avanço da carga parou sem o solo desabar. O manual de referência (7.8.2) manda desligar o Arc-length control
+        for k, (ident, f) in enumerate(self.fases[:-1]):
+            if str(valor(f.LogInfo)) == "103":
+                tentar(self.log, "Arc-length control", lambda: f.Deform.setproperties("ArcLengthControl", "Off"),      # noqa: B023
+                       lambda: setattr(f.Deform, "ArcLengthControl", "Off"))                                          # noqa: B023
+                self.sem_arco.append(ident)
+                for _, g in self.fases[k:]:
+                    g.ShouldCalculate = True
+                tentar(self.log, "recalcular", lambda: self.g_i.calculate())
         res = []
         for ident, f in [("Initial phase", self.g_i.InitialPhase)] + self.fases:
             r = {"fase": ident, "resultado": str(valor(getattr(f, "CalculationResult", None)))}
@@ -418,7 +427,7 @@ def rodar_caso(s_i, g_i, caso, pasta_resultados):
                 " O solo desaba nessa fase: confira taludes mais íngremes que φ', a coesão mínima e a sapata." if r0.get("LogInfo") == "111" else "")
     except (ErroPlaxis, Exception) as e:  # noqa: BLE001, B014
         info["ok"], info["erro"] = False, f"{type(e).__name__}: {e}"[:2000]
-    info["nomes"], info["log_api"] = m.nomes, m.log
+    info["nomes"], info["log_api"], info["sem_arco"] = m.nomes, m.log, m.sem_arco
     with open(os.path.join(pasta, "modelo_info.json"), "w", encoding="utf-8") as fh:
         json.dump(info, fh, ensure_ascii=False, indent=1, default=str)
     return info
