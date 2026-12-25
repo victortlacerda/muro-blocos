@@ -44,3 +44,18 @@ descrito no começo de `muro/geo5/masonry.py`. Enquanto ele roda, não use o mou
 * Não há FS ao tombamento, escolha de empuxo ativo ou em repouso, nem corte em terreno natural.
 * `python testes/rodar.py`: todos os testes, em paralelo. Os do PLAXIS usam um `plxscripting` falso (`testes/fakes`), com as tensões do
   cálculo analítico. `python testes/simular_plaxis.py` gera a memória completa assim.
+* `python testes/conferir_plaxis.py`: cinco muros no PLAXIS real. Ele abre e fecha o próprio PLAXIS, quando nenhum outro está aberto.
+
+Casos calculados em 25/12/2026 (B = 2,2 m a 2,7 m, H = 2,4 m, sobrecarga de 10 kPa). O resíduo é o do equilíbrio das forças lidas no contorno:
+
+| Caso | ΣMsf | Resíduo |
+|---|---|---|
+| Simples, Mohr-Coulomb | 1,63 | 0,8% |
+| Sem solo na frente, Hardening Soil | 1,47 | 0,5% |
+| Talude subindo | 1,49 | 0,8% |
+| Duas larguras, dente e água | 2,19 | 2,3% |
+| Degrau atrás (outra parede) | 1,62 | 1,1% |
+
+* Subpressão no caso com água: 25,43 kN/m no PLAXIS e à mão.
+* LogInfo 103 é parada numérica do avanço da carga: a fase é refeita com o Arc-length control desligado (Reference Manual, 7.8.2).
+* No Staged construction, `setmaterial` numa fase pede o cluster pelo nome (`getattr(g_i, nome)`), e não o objeto criado em Structures.
