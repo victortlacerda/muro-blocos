@@ -17,7 +17,7 @@ import time
 
 from .. import geometria as G
 from ..cunha import y_terreno
-from .api import ErroPlaxis, achar, ativar, definir, nome_de, opcional, tentar, valor
+from .api import ErroPlaxis, _parentes, achar, ativar, definir, nome_de, opcional, tentar, valor
 from .entrada import MALHAS
 
 R6 = 6
@@ -351,7 +351,8 @@ class MuroPlaxis:
             ativar(log, g, s, f, "muro")
         for s in solos["dente"]:
             tentar(log, "dente vira concreto", lambda s=s: g.setmaterial(s, f, mats["concreto"]),
-                   lambda s=s: s.Material.__setitem__(f, mats["concreto"]))
+                   lambda s=s: g.setmaterial(getattr(g, nome_de(s)), f, mats["concreto"]),        # o cluster do Staged construction
+                   lambda s=s: [g.setmaterial(o, f, mats["concreto"]) for o in _parentes(g, nome_de(s))] or 1 / 0)
         interfaces("base", f)
         if caso["D"]:
             f = nova(f)

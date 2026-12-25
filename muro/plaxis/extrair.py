@@ -133,10 +133,11 @@ def curva_msf(g_o, L, caso, log):
         curva["msf"].append(msf)
         curva["u_mm"].append(abs(u) * 1000)
         return True
-    # o Output lista todos os passos, mas só lê os guardados. Lê o começo inteiro, o resto espaçado, e sempre o último
+    # o Output lista todos os passos, mas só lê os guardados. Lê cerca de 40, espaçados por igual, e sempre o último:
+    # cada leitura leva mais de um segundo
     t0 = time.time()
-    for st in passos[:-1][:30] + passos[30:-1:max(1, len(passos) // 60)]:
-        if time.time() - t0 > 60:
+    for st in passos[:-1:max(1, len(passos) // 40)]:
+        if time.time() - t0 > 120:
             break
         ler(st)
     if passos:
@@ -154,9 +155,16 @@ def mecanismo(g_o, L, caso):
     return {"du_muro_mm": muro * 1000, "du_max_mm": d * 1000, "ponto_max": (x, y), "razao": muro / d if d else 0.0}
 
 
-def _escala(L, plot, passo, rt):
-    """Escala de cores do valor lido neste passo. A automática guarda a de outra fase e deixa a figura em branco ou toda azul."""
+def _escala(L, plot, passo, rt, caso=None):
+    """Escala de cores do valor lido neste passo. A automática guarda a de outra fase e deixa a figura em branco ou toda azul.
+    Com `caso`, só o solo conta, sem os 2% de cada ponta: as tensões do concreto e dos cantos da sapata esconderiam as do aterro."""
     v = _lista(L.g_o.getresults(passo, rt, "node"))
+    if caso:
+        X, Y = (_lista(L.g_o.getresults(passo, L.tipo("Soil", k), "node")) for k in "XY")
+        dentro = [(min(p[0] for p in q["pol"]), max(p[0] for p in q["pol"]), min(p[1] for p in q["pol"]), max(p[1] for p in q["pol"]))
+                  for q in caso["pesos"]]
+        v = sorted(s for x, y, s in zip(X, Y, v) if not any(a - 1e-3 < x < b + 1e-3 and c - 1e-3 < y < d + 1e-3 for a, b, c, d in dentro))
+        v = v[len(v) // 50:-(len(v) // 50) or None]
     a, b = min(v), max(v)
     if a >= -1e-3 * b:                       # grandeza sem sinal: a escala parte de zero
         a = 0.0
@@ -167,7 +175,7 @@ def _escala(L, plot, passo, rt):
         q.Autoscale, q.MinValue, q.MaxValue = False, a, b
 
 
-def exportar_prints(g_o, L, pasta, log):
+def exportar_prints(g_o, L, caso, pasta, log):
     """Imagens do próprio Output: malha deformada, deslocamentos, tensões e o mecanismo na Safety."""
     destino = os.path.join(pasta, "figuras")
     os.makedirs(destino, exist_ok=True)
@@ -179,20 +187,20 @@ def exportar_prints(g_o, L, pasta, log):
     escolha = []
     if normais:
         escolha += [(normais[len(normais) // 2], ("Utot",), "deslocamento total |u|", "u"), (normais[-1], ("Utot",), "deslocamento total |u|", "u"),
-                    (normais[-1], ("Ux",), "deslocamento horizontal ux", "ux"), (normais[-1], ("SigxxE", "SigxxEff"), "tensão efetiva horizontal σ'xx", "sxx")]
+                    (normais[-1], ("Ux",), "deslocamento horizontal ux", "ux"), (normais[-1], ("SigxxE", "SigxxEff"), "tensão efetiva horizontal σ'xx (cores na faixa do solo)", "sxx")]
     if seg:
         escolha.append((seg[-1], ("dUtot", "IncrementalUtot", "Utot"), "incremento de deslocamento (mecanismo de ruptura)", "ruptura"))
     saida = []
     for (nome, f), tipos, rot, suf in escolha:
         arq = os.path.join(destino, f"plaxis_output_{nome}_{suf}.png")
 
-        def um(f=f, tipos=tipos, arq=arq):
+        def um(f=f, tipos=tipos, arq=arq, suf=suf):
             tentar(log, "fase do gráfico", lambda: setattr(plot, "Phase", f), lambda: plot.setproperties("Phase", f))
             rt = tentar(log, "tipo de resultado", *[lambda n=n: getattr(g_o.ResultTypes.Soil, n) for n in tipos])
             tentar(log, "resultado do gráfico", lambda: setattr(plot, "ResultType", rt), lambda: plot.setproperties("ResultType", rt))
             passo = _fim(f)
             opcional(log, "passo do gráfico", lambda: setattr(plot, "Step", passo))
-            opcional(log, "escala de cores", lambda: _escala(L, plot, passo, rt))
+            opcional(log, "escala de cores", lambda: _escala(L, plot, passo, rt, caso if suf == "sxx" else None))
             tentar(log, "exportar imagem", lambda: plot.export(arq, 1600, 1000), lambda: plot.export(arq))
             if not os.path.exists(arq):
                 raise RuntimeError("o Output não gravou a imagem")
@@ -238,7 +246,7 @@ def extrair_caso(s_i, g_i, senha, pasta, host="localhost"):
         saida["mecanismo"] = mecanismo(g_o, L, caso)
     except Exception as e:  # noqa: BLE001
         saida["faltou"].append(f"mecanismo na Safety: {str(e)[:200]}")
-    saida["prints"], saida["log_api"] = exportar_prints(g_o, L, pasta, log), log
+    saida["prints"], saida["log_api"] = exportar_prints(g_o, L, caso, pasta, log), log
     with open(os.path.join(pasta, "resultados.json"), "w", encoding="utf-8") as fh:
         json.dump(saida, fh, ensure_ascii=False, indent=1)
     return saida
