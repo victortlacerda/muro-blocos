@@ -28,6 +28,12 @@ def ident(f):
     return str(valor(f.Identification)).split(" [")[0].strip()
 
 
+def _fim(fase):
+    """Último passo da fase. Pedida pela fase, a leitura devolve o passo que estiver carregado no Output, que pode ser outro."""
+    ps = list(fase.Steps)
+    return ps[-1] if ps else fase
+
+
 class Leitor:
     def __init__(self, g_o, log):
         self.g_o, self.log, self.RT, self._tipos = g_o, log, g_o.ResultTypes, {}
@@ -39,12 +45,13 @@ class Leitor:
         return self._tipos[grupo, nomes]
 
     def solo(self, fase, *cols):
+        fase = _fim(fase)
         v = [_lista(self.g_o.getresults(fase, self.tipo("Soil", k), "node")) for k in cols]
         return list(zip(*v))
 
     def interfaces(self, fase, caso):
         """Tensões por trecho do contorno, na ordem de caso["interfaces"]. O trecho é achado pela posição dos pontos."""
-        out = [None] * len(caso["interfaces"])
+        out, fase = [None] * len(caso["interfaces"]), _fim(fase)
         T = [self.tipo("Interface", *n) for n in (("X",), ("Y",), ("InterfaceTotalNormalStress", "TotalNormalStress"),
                                                   ("InterfaceEffectiveNormalStress", "EffectiveNormalStress"),
                                                   ("InterfaceShearStress", "ShearStress"))]
@@ -147,7 +154,20 @@ def mecanismo(g_o, L, caso):
     return {"du_muro_mm": muro * 1000, "du_max_mm": d * 1000, "ponto_max": (x, y), "razao": muro / d if d else 0.0}
 
 
-def exportar_prints(g_o, pasta, log):
+def _escala(L, plot, passo, rt):
+    """Escala de cores do valor lido neste passo. A automática guarda a de outra fase e deixa a figura em branco ou toda azul."""
+    v = _lista(L.g_o.getresults(passo, rt, "node"))
+    a, b = min(v), max(v)
+    if a >= -1e-3 * b:                       # grandeza sem sinal: a escala parte de zero
+        a = 0.0
+    if b <= -1e-3 * a:
+        b = 0.0
+    if b > a:
+        q = plot.LegendSettings
+        q.Autoscale, q.MinValue, q.MaxValue = False, a, b
+
+
+def exportar_prints(g_o, L, pasta, log):
     """Imagens do próprio Output: malha deformada, deslocamentos, tensões e o mecanismo na Safety."""
     destino = os.path.join(pasta, "figuras")
     os.makedirs(destino, exist_ok=True)
@@ -170,6 +190,9 @@ def exportar_prints(g_o, pasta, log):
             tentar(log, "fase do gráfico", lambda: setattr(plot, "Phase", f), lambda: plot.setproperties("Phase", f))
             rt = tentar(log, "tipo de resultado", *[lambda n=n: getattr(g_o.ResultTypes.Soil, n) for n in tipos])
             tentar(log, "resultado do gráfico", lambda: setattr(plot, "ResultType", rt), lambda: plot.setproperties("ResultType", rt))
+            passo = _fim(f)
+            opcional(log, "passo do gráfico", lambda: setattr(plot, "Step", passo))
+            opcional(log, "escala de cores", lambda: _escala(L, plot, passo, rt))
             tentar(log, "exportar imagem", lambda: plot.export(arq, 1600, 1000), lambda: plot.export(arq))
             if not os.path.exists(arq):
                 raise RuntimeError("o Output não gravou a imagem")
@@ -215,7 +238,7 @@ def extrair_caso(s_i, g_i, senha, pasta, host="localhost"):
         saida["mecanismo"] = mecanismo(g_o, L, caso)
     except Exception as e:  # noqa: BLE001
         saida["faltou"].append(f"mecanismo na Safety: {str(e)[:200]}")
-    saida["prints"], saida["log_api"] = exportar_prints(g_o, pasta, log), log
+    saida["prints"], saida["log_api"] = exportar_prints(g_o, L, pasta, log), log
     with open(os.path.join(pasta, "resultados.json"), "w", encoding="utf-8") as fh:
         json.dump(saida, fh, ensure_ascii=False, indent=1)
     return saida

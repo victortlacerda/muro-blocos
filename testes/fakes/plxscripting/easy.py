@@ -95,14 +95,14 @@ class Output:
     def __init__(self, g):
         self.g, self.ResultTypes, self.Plots = g, RT(), []
         self.Phases = [Obj(p.Name, Identification=f"{p.Identification} [{p.Name}]", Steps=[]) for p in g.Phases]
-        self.Phases[-1].Steps = [Obj(f"Step_{i}", i=i, Reached=Obj("R", SumMsf=1 + .55 * min(1, i / 10))) for i in range(1, 21)]
+        self.Phases[-1].Steps = [Obj(f"Step_{i}", i=i, fase=self.Phases[-1].Name, Reached=Obj("R", SumMsf=1 + .55 * min(1, i / 10))) for i in range(1, 21)]
         self.Interfaces = [Obj(i.Name + "_1", a=i.a, b=i.b, mae=i.Name) for i in g.Interfaces]
 
     def getsingleresult(self, st, tipo, pt): return .001 * st.i
 
     def getresults(self, *a):
         *obj, fase, tipo, loc = a
-        k = [p.Name for p in self.Phases].index(fase.Name)
+        k = [p.Name for p in self.Phases].index(getattr(fase, "fase", fase.Name))
         if obj:
             o = obj[0]
             if not any(o.mae in self.g.ativos.get(p.Name, []) for p in self.Phases[:k + 1]):

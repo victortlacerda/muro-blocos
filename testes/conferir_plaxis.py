@@ -45,7 +45,7 @@ def vez(horas=10, folga=10):
 
 
 def main(nomes):
-    with vez():
+    with vez(folga=0 if "--ja" in sys.argv else 10):
         print("PLAXIS livre", time.strftime("%H:%M:%S"), flush=True)
         F_trava, senha = T.trava, secrets.token_hex(8)
         T.trava = lambda *a, **k: contextlib.nullcontext()           # a vez já é desta bateria
@@ -70,4 +70,4 @@ def main(nomes):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or list(CASOS))
+    main([a for a in sys.argv[1:] if a != "--ja"] or list(CASOS))
