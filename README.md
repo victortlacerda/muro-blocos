@@ -38,7 +38,7 @@ para calcular. O muro entra como Infinite Strength. O módulo é a pasta `slide_
 * Se a resistência na frente não é considerada, o programa pergunta a altura de solo na frente só para o modelo do Slide (zero: terreno na
   cota da base). Com água, pergunta também o nível d'água na frente.
 * O cálculo manual deste app não tem estabilidade global, então não há FS para comparar com o do Slide.
-* Rode também a busca não circular: nos oito muros de `testes/conferir_slide.py`, ela deu FS de 6% a 19% menor que a circular.
+* Rode também a busca não circular: nos oito muros de `testes/conferir_slide.py`, ela deu FS de 8% a 19% menor que a circular.
 * `python testes/test_slide.py`: confere os arquivos sem abrir o Slide.
 * `python testes/conferir_slide.py`: calcula oito muros no Slide real, sem janela. Em 26/12/2026, o Bishop do Slide ficou de 0,05% a 0,55%
   acima do refeito à parte no mesmo círculo. Uma grelha com 1·H a mais de cada lado e 40 intervalos muda o FS em menos de 0,4%.
