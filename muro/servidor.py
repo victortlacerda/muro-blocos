@@ -109,6 +109,9 @@ class Tratador(BaseHTTPRequestHandler):
                 return self._json(_otimizador(u.rsplit("/", 1)[1]))
             except ValueError as e:
                 return self._json({"erro": str(e)}, 404)
+        if u == "/slide_global.js" and PROGRAMA == "geo5":
+            import slide_global
+            return self._envia(slide_global.tela(), TIPOS[".js"])
         if u == "/api/estado":
             return self._json(ESTADO)
         if u.startswith("/resultados/"):
@@ -131,6 +134,10 @@ class Tratador(BaseHTTPRequestHandler):
                 return self._json({"ok": True})
             if self.path.startswith("/api/otimizador/") and PROGRAMA == "geo5":
                 return self._json(_otimizador(self.path.rsplit("/", 1)[1], d))
+            if self.path == "/api/slide_global" and PROGRAMA == "geo5":
+                import slide_global
+                from . import para_slide
+                return self._json(slide_global.atender(d, para_slide, fluxo.RESULTADOS))
             if self.path == "/api/calcular":
                 return self._json(calculo.calcular(caso.normalizar(d)))
             if self.path == "/api/memoria":

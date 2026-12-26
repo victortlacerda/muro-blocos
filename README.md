@@ -29,6 +29,17 @@ manual, e as que atendem a tudo são comparadas por consumo e por folga. O menor
 * Com terreno inclinado, o empuxo de cada plano é calculado uma vez e guardado (`c["memo"]` em `calculo.py`).
 * `python testes/test_otimizador.py`: testes do módulo.
 
+## Estabilidade global no Slide
+
+O botão "Verificar estabilidade global" monta o modelo do Slide 6.0 com a seção, os solos, o nível d'água e a sobrecarga e o abre pronto
+para calcular. O muro entra como Infinite Strength. O módulo é a pasta `slide_global`, igual à do muro de gravidade (ver
+`slide_global/LEIA.md`); `muro/para_slide.py` é o adaptador deste app.
+
+* Se a resistência na frente não é considerada, o programa pergunta a altura de solo na frente só para o modelo do Slide (zero: terreno na
+  cota da base). Com água, pergunta também o nível d'água na frente.
+* O cálculo manual deste app não tem estabilidade global, então não há FS para comparar com o do Slide.
+* `python testes/test_slide.py`: confere os arquivos sem abrir o Slide.
+
 ## Conferência no GEO5
 
 O programa leva o caso ao Masonry Wall, calcula, lê o relatório e põe a tabela de comparação na memória. O caminho está

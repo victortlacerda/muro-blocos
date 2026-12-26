@@ -187,4 +187,9 @@ $("salvar").onclick = () => {
     a.download = ($("nome").value || "muro") + ".json"; a.click();
   } catch (e) { erro(e); }
 };
+if ($("slide_global")) {
+  let opcoes;                       // o que foi escolhido na janela do Slide vale enquanto a página estiver aberta
+  SlideGlobal.iniciar({botao: $("slide_global"), caso: () => { try { return {...ler(), slide: opcoes}; } catch (e) { erro(e); throw e; } },
+    gravar: (c, mudou) => { opcoes = c.slide; if (mudou) preencher(c); }});
+}
 api("/api/campos").then((d) => { def = d; montar(); for (const [k, v] of Object.entries(d.conexao ?? {})) $("cx_" + k).value = v; preencher(d.exemplo); }).catch(erro);

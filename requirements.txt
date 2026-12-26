@@ -4,3 +4,4 @@ python-docx
 Pillow
 pywinauto>=0.6; sys_platform == "win32"
 pywin32; sys_platform == "win32"
+shapely>=2.1
