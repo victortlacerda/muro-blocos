@@ -51,6 +51,15 @@ def _abrir_plaxis(cx):
         subprocess.Popen(cmd, creationflags=base, close_fds=True)
 
 
+def _otimizador(caminho, d=None):
+    """Módulo opcional: sem o arquivo otimizador.py, a tela só não mostra a aba dele."""
+    try:
+        from . import otimizador
+    except ImportError:
+        raise ValueError("O otimizador não está instalado") from None
+    return otimizador.api(caminho, d)
+
+
 def _vista(d):
     d, faltam = geometria.provisorio(d)
     if PROGRAMA == "plaxis":
@@ -95,6 +104,11 @@ class Tratador(BaseHTTPRequestHandler):
         if u == "/api/campos":
             return self._json({"campos": caso.CAMPOS, "camada": caso.CAMADA, "opcoes": caso.OPCOES, "quando": caso.QUANDO,
                                "exemplo": caso.ler(fluxo.RAIZ / "exemplos/exemplo_generico.json")})
+        if u.startswith("/api/otimizador/") and PROGRAMA == "geo5":
+            try:
+                return self._json(_otimizador(u.rsplit("/", 1)[1]))
+            except ValueError as e:
+                return self._json({"erro": str(e)}, 404)
         if u == "/api/estado":
             return self._json(ESTADO)
         if u.startswith("/resultados/"):
@@ -115,6 +129,8 @@ class Tratador(BaseHTTPRequestHandler):
             if PROGRAMA == "plaxis" and self.path == "/api/abrir_plaxis":
                 _abrir_plaxis(d)
                 return self._json({"ok": True})
+            if self.path.startswith("/api/otimizador/") and PROGRAMA == "geo5":
+                return self._json(_otimizador(self.path.rsplit("/", 1)[1], d))
             if self.path == "/api/calcular":
                 return self._json(calculo.calcular(caso.normalizar(d)))
             if self.path == "/api/memoria":

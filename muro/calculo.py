@@ -125,6 +125,17 @@ class Empuxo:
         return diagrama(self.c, h) if self.p is None else self.p["diag"]
 
 
+def _empuxo_em(c, x0, hmax, inclinado=False):
+    """Empuxo no plano x0. Se a entrada traz c["memo"] (um dicionário), o mesmo plano não é calculado de novo."""
+    memo = c.get("memo")
+    if memo is None:
+        return Empuxo(c, x0, hmax, inclinado)
+    k = (round(x0, 6), round(hmax, 6), inclinado, c["empuxo"])
+    if k not in memo:
+        memo[k] = Empuxo(c, x0, hmax, inclinado)
+    return memo[k]
+
+
 def esforcos_empuxo(c, h):
     """Solo (com sobrecarga) e água até a profundidade h, com terreno horizontal: força (kN/m) e momento em h."""
     return _com_agua(c, h, *_soma(diagrama(c, h), h))
@@ -199,7 +210,7 @@ def _estabilidade(c, metodo):
         Fv, Mv = t["Fv"], t["Mv"]
         delta = math.degrees(math.atan(Fv / t["F"])) if t["F"] else 0.0
     else:
-        emp = Empuxo(c, B - c["bp"] - c["t"], H, inclinado=c["bt"] > 0)
+        emp = _empuxo_em(c, B - c["bp"] - c["t"], H, c["bt"] > 0)
         e, diag, theta = emp.ate(H), emp.diagrama(H), emp.p["theta"] if emp.p else None
         (Fv, Mv), delta = emp.vert or (0.0, 0.0), math.degrees(math.atan(emp.td))
     pesos = pesos_muro(c)
@@ -293,7 +304,7 @@ def _acoes_parede(c, emps, h, t):
 def _empuxos_parede(c):
     if c["empuxo_parede"] == "repouso":
         c = {**c, "empuxo": "repouso"}
-    return {False: Empuxo(c, 0.0, c["Hp"]), True: Empuxo(c, c["t2"] - c["t"], c["Hp"]) if c["n2"] else None}
+    return {False: _empuxo_em(c, 0.0, c["Hp"]), True: _empuxo_em(c, c["t2"] - c["t"], c["Hp"]) if c["n2"] else None}
 
 
 def verificar_junta(c, j, h, t, N, M, V, dM):
