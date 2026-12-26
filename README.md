@@ -13,6 +13,22 @@ Muro de arrimo de blocos armados sobre sapata de concreto: entrada, cálculo man
 Formas do muro (quadro Geometry): uma ou duas larguras de bloco, com ou sem dente. Terreno (quadro Terrain): as onze
 figuras do GEO5. Com terreno horizontal o empuxo é o de Rankine; nos outros casos, o método da cunha (`muro/cunha.py`).
 
+## Otimizador (opcional)
+
+Aba separada na tela do programa do GEO5. O usuário informa as faixas das medidas e da armadura; cada combinação passa pelo mesmo cálculo
+manual, e as que atendem a tudo são comparadas por consumo e por folga. O menor consumo não é tratado como o melhor.
+
+* Arquivos: `muro/otimizador.py` (busca e critérios), `muro/otimizador_relatorio.py` (relatório ABNT), `interface/otimizador.js` (aba).
+  Sem eles, o programa funciona igual: o servidor só os procura quando a tela pede.
+* Folga: FS / FS mínimo − 1, ou limite / valor − 1. A que governa é a menor entre as verificações que mudam dentro das faixas.
+* Consumo: custo por metro com os preços do usuário. Sem preços, a média das razões entre o consumo de cada material (alvenaria, concreto,
+  aço) e o menor consumo achado.
+* Referências na fronteira entre consumo e folga: econômica (menor consumo), conservadora (maior folga) e equilibrada (a mais perto do ponto
+  ideal, com os dois eixos de 0 a 1). O usuário pode escolher qualquer ponto da fronteira.
+* A altura da parede não varia. Quando a altura da sapata muda, D muda junto, para o terreno da frente ficar na mesma cota.
+* Com terreno inclinado, o empuxo de cada plano é calculado uma vez e guardado (`c["memo"]` em `calculo.py`).
+* `python testes/test_otimizador.py`: testes do módulo.
+
 ## Conferência no GEO5
 
 O programa leva o caso ao Masonry Wall, calcula, lê o relatório e põe a tabela de comparação na memória. O caminho está

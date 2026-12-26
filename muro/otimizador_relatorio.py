@@ -49,6 +49,8 @@ def grafico(res, cols, arq):
         ax.plot(o["custo"], 100 * o["folga"], EF.MARCAS[i], ms=9, mfc="none", mew=1.6, c=EF.CORES[i + 1], label=nome)
     ax.set_xlabel("Custo (R$/m)" if res["precos"] else "Índice de consumo")
     ax.set_ylabel("Folga que governa (%)")
+    for e, casas in ((ax.xaxis, 0 if res["precos"] else 2), (ax.yaxis, 1)):
+        e.set_major_formatter(lambda v, _, k=casas: br(v, k))
     ax.grid(True)
     ax.legend(fontsize=8)
     return _salvar(fig, arq)
@@ -70,8 +72,9 @@ def secoes(entrada, cols, arq):
         for a, b in zip(xs, xs[1:]):
             if b > a:
                 ax.annotate("", xy=(a, zb), xytext=(b, zb), arrowprops=dict(arrowstyle="<->", lw=.6))
-                ax.text((a + b) / 2, zb + .05, br(b - a), ha="center", va="top", fontsize=7)
-        ax.text(c["B"] / 2, zb + .3, f"B = {br(c['B'])} m; sapata {br(c['hs'])} m", ha="center", va="top", fontsize=7)
+        # as três medidas numa linha só: em escala, a ponta e a parede são estreitas demais para o texto
+        ax.text(c["B"] / 2, zb + .08, " + ".join(br(b - a) for a, b in zip(xs, xs[1:])) + f"\nB = {br(c['B'])} m; sapata {br(c['hs'])} m",
+                ha="center", va="top", fontsize=7)
         ax.set_title(n.replace(" e ", "\n"), fontsize=9)
         ax.set_xlim(-.05 * larg, 1.1 * larg)
         ax.set_ylim(alt + .6, -.1)
@@ -97,7 +100,7 @@ def montar(entrada, res, cols, figs):
           titulo="Opções comparadas")
     if res["atual"] and not res["atual"]["ok"]:
         d.p("A solução atual não passa em todas as verificações e está na tabela só para comparação.")
-    d.img(figs[0], "Opções lado a lado, na mesma escala")
+    d.img(figs[0], "Opções lado a lado, na mesma escala (ponta + parede + talão, em metros)")
     d.img(figs[1], "Consumo e folga das combinações que passam em todas as verificações")
 
     d.h(1, "Faixas estudadas")
