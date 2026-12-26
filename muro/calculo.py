@@ -392,7 +392,9 @@ def arranque(c, emps):
 
 def sapata(c, est):
     """Ponta (tração embaixo) e talão (tração em cima) como balanços, concreto pela NBR 6118. A reação do solo é a
-    linear; U já está descontada em N, então a pressão da água na base é somada de volta."""
+    linear; U já está descontada em N, então a pressão da água na base é somada de volta. Com a resultante do lado do
+    talão, a ponta fica com a tensão média, sem o alívio: o empuxo pode crescer do ativo para o de repouso, usado na parede. O
+    peso próprio da ponta alivia e não é descontado. As duas regras são as do GEO5. V e M são os maiores entre os casos de carga."""
     B, d, h = c["B"], c["d_s"], c["hs"]
     As = math.pi * (c["phi_s"] / 1000) ** 2 / 4 / c["s_s"]
     peso = c["gamma_muro"] * h
@@ -409,12 +411,12 @@ def sapata(c, est):
                 raise ValueError("A resultante cai fora da base: o muro tomba. Aumente a sapata.")
             tens = lambda x: _tensao_linear(cb["N"], cb["e"], B, x) + u(x)     # noqa: E731, B023
             if nome == "ponta":
-                V, M = _integra(lambda s: tens(L - s) - peso, L)
+                p = tens if cb["e"] >= 0 else lambda x: cb["N"] / B + u(x)          # noqa: E731, B023
+                V, M = _integra(lambda s: p(L - s), L)
             else:
                 V, M = _integra(lambda s: W(s) + peso + cb["Q"] / L - tens(B - L + s), L)
                 V, M = V + max(est["Fv"], 0.0), M + max(est["Fv"], 0.0) * L          # componente vertical do empuxo, na ponta do talão
-            if pior is None or M > pior[1]:
-                pior = (V, M, cb["nome"])
+            pior = (V, M, cb["nome"]) if pior is None else (max(V, pior[0]), *max((M, cb["nome"]), pior[1:], key=lambda k: k[0]))
         V, M = max(pior[0], 0.0), max(pior[1], 0.0)
         out[nome] = {"L": L, "V": V, "M": M, "caso": pior[2], **concreto(
             c, h, d, As, c["gamma_f"] * M, c["gamma_f"] * V, f"Sapata ({NOMES[nome]})")}

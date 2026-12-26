@@ -60,6 +60,9 @@ descrito no começo de `muro/geo5/masonry.py`. Enquanto ele roda, não use o mou
 * A adesão na base age na largura B − 2|e|, como no GEO5.
 * Com água, o GEO5 não conta o peso da água sobre o talão. A tabela de comparação segue a convenção dele.
 * O dente da sapata entra só com o peso no cálculo manual.
+* Ponta e talão da sapata: conferidos em 26/12/2026 com o Wall jump check e o Wall heel check, em dois muros (`testes/test_calculo.py`). Na
+  ponta, os esforços são iguais aos do GEO5: tensão média se a resultante cai do lado do talão, sem descontar o peso próprio. No talão, o
+  momento ficou até 3% acima.
 
 ## PLAXIS 2D
 

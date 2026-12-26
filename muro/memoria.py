@@ -185,7 +185,7 @@ def montar(c, r, figs, geo=None):
 
     d.h(1, "Concreto armado")
     d.p("As seções são verificadas pela NBR 6118, sem estribos. Na sapata, a ponta e o talão são balanços engastados na face "
-        "da parede, com a reação linear do solo.")
+        "da parede, com a reação linear do solo. Se a resultante cai do lado do talão, a ponta é calculada com a tensão média da base, sem o alívio. O peso próprio da ponta, que alivia, não é descontado.")
     partes = ([("Arranque de concreto", r["arranque"])] if r["arranque"] else []) + \
              [(f"Sapata: {NOMES[k]}", p) for k, p in r["sapata"].items()]
     for nome, p in partes:

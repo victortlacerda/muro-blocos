@@ -47,6 +47,23 @@ class T(unittest.TestCase):
             T_ = r["As"] * r["sigma_s"]
             self.assertAlmostEqual(C_ - T_, N, 1); self.assertAlmostEqual(M + T_ * (c["d_v"] - c["t"] / 2), r["M_Rd"], 1)
 
+    def test_ponta_sem_alivio(self):
+        """Resultante do lado do talão: a ponta fica com a tensão média, não com a menor tensão do trapézio."""
+        c = caso(bt=2.5, q=0)
+        r = K.calcular(c)
+        cb = r["est"]["casos_base"][0]
+        self.assertLess(cb["e"], 0)
+        self.assertAlmostEqual(r["sapata"]["ponta"]["M"], cb["N"] / c["B"] * c["bp"] ** 2 / 2, 3)
+
+    def test_ponta_e_talao_contra_o_geo5(self):
+        """Wall jump check e Wall heel check do Masonry Wall (26/12/2026): (V, M) por metro. O manual nunca fica mais de 1% abaixo."""
+        for muda, ponta, talao in (({"bt": 2.5, "q": 0}, (23.45, 5.86), (11.63, 11.73)),
+                                   ({**C.ler(R / "exemplos/exemplo_generico.json"), "bp": .3, "bt": 1.6}, (17.44, 2.64), (14.69, 15.09))):
+            s = K.calcular(caso(**muda))["sapata"]
+            for nome, geo5 in (("ponta", ponta), ("talao", talao)):
+                for k, g in zip("VM", geo5):
+                    self.assertGreater(s[nome][k] / g, .99, (nome, k)); self.assertLess(s[nome][k] / g, 1.1, (nome, k))
+
     def test_sapata_equilibrio(self):
         """A diferença entre os cortantes dos dois balanços tem de fechar com a carga da parede."""
         c = caso(q=0); e = K.estabilidade(c); cb = e["casos_base"][0]

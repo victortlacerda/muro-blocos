@@ -61,8 +61,9 @@ class P(unittest.TestCase):
             self.assertAlmostEqual(b["e"], e["base"]["e"], 2); self.assertAlmostEqual(b["FS_desl"] / e["FS_desl"], 1, 2)
             for j, q in zip(m["juntas"], f["juntas"]):
                 self.assertAlmostEqual(j["N"], q["N"], 1); self.assertAlmostEqual(j["V"], q["V"], 1); self.assertAlmostEqual(j["Md"], q["Md"], 1)
-            for n in ("ponta", "talao"):
-                self.assertAlmostEqual(f["sapata"][n]["M"] / m["sapata"][n]["M"], 1, 1); self.assertAlmostEqual(f["sapata"][n]["V"] / m["sapata"][n]["V"], 1, 1)
+            c = caso(); w = c["gamma_muro"] * c["hs"] * c["bp"]           # o manual não desconta o peso próprio da ponta
+            for n, dV in (("ponta", w), ("talao", 0)):
+                self.assertAlmostEqual((f["sapata"][n]["M"] + dV * c["bp"] / 2) / m["sapata"][n]["M"], 1, 1); self.assertAlmostEqual((f["sapata"][n]["V"] + dV) / m["sapata"][n]["V"], 1, 1)
 
     def test_sobrecarga_duas_larguras_dente_e_agua(self):
         c = caso(q=10, forma="dois", t2=.39, n2=4, zw=1.2, zwf=2.4); m, r, v, g = rodar(c); f = v["fases"][-1]; e = m["est"]

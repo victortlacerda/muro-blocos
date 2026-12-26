@@ -1,8 +1,9 @@
-"""Bateria no PLAXIS real: python testes/conferir_plaxis.py [casos]. Espera o PLAXIS ficar livre (nenhum aberto e nenhuma trava),
+"""Bateria no PLAXIS real: python testes/conferir_plaxis.py [casos ou arquivos .json]. Espera o PLAXIS ficar livre (nenhum aberto e nenhuma trava),
 abre um próprio, calcula os casos e fecha só o que abriu. Para no primeiro caso que falhar."""
 import contextlib
 import json
 import secrets
+import socket
 import subprocess
 import sys
 import time
@@ -28,6 +29,16 @@ def aberto():
     return "Plaxis2DXInput" in s
 
 
+def porta_livre(p=10000):
+    """Primeira porta em que ninguém escuta: a 10000 pode ser de outro PLAXIS (o 3D, por exemplo)."""
+    for q in range(p, p + 50):
+        with socket.socket() as s:
+            s.settimeout(1)
+            if s.connect_ex(("127.0.0.1", q)):
+                return q
+    raise SystemExit("Nenhuma porta livre para o PLAXIS")
+
+
 @contextlib.contextmanager
 def vez(horas=10, folga=10):
     """Só entra com o PLAXIS fechado há `folga` minutos seguidos: outro app pode estar entre duas rodadas."""
@@ -47,14 +58,15 @@ def vez(horas=10, folga=10):
 def main(nomes):
     with vez(folga=0 if "--ja" in sys.argv else 10):
         print("PLAXIS livre", time.strftime("%H:%M:%S"), flush=True)
-        F_trava, senha = T.trava, secrets.token_hex(8)
+        F_trava, senha, porta = T.trava, secrets.token_hex(8), porta_livre()
         T.trava = lambda *a, **k: contextlib.nullcontext()           # a vez já é desta bateria
-        p = subprocess.Popen([E.CONEXAO["exe"], "--AppServerPort=10000", f"--AppServerPassword={senha}"])
+        p = subprocess.Popen([E.CONEXAO["exe"], f"--AppServerPort={porta}", f"--AppServerPassword={senha}"])
         try:
             time.sleep(60)
             for n in nomes:
                 try:
-                    r = F.executar({**BASE, "nome": f"teste {n}", **CASOS[n]}, True, {"senha": senha}, lambda s: print("  ", s, flush=True))
+                    d = json.loads(Path(n).read_text("utf-8")) if n.endswith(".json") else {**BASE, "nome": f"teste {n}", **CASOS[n]}
+                    r = F.executar(d, True, {"senha": senha, "porta": porta}, lambda s: print("  ", s, flush=True))
                 except Exception:  # noqa: BLE001
                     traceback.print_exc()
                     break

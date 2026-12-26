@@ -204,7 +204,15 @@ class Geo5:
                 except Exception:  # noqa: BLE001
                     self.log(f"  (GEO5 ocupado antes da tecla {s}: {self._modais()})")
                     livre()
-            self.main.type_keys(s, set_foreground=True)
+            t0 = time.time()
+            while True:
+                try:
+                    self.main.type_keys(s, set_foreground=True)
+                    break
+                except RuntimeError as e:          # "is not responding": o pywinauto confere antes de digitar, nada foi enviado
+                    if "not responding" not in str(e) or time.time() - t0 > 90:
+                        raise
+                    time.sleep(2)
             time.sleep(pausa)
 
     def _visivel(self, classe):
@@ -277,11 +285,15 @@ class Geo5:
         conf = self.app.window(title_re="Confirmar.*|Confirm.*", class_name="#32770", visible_only=True)
         if conf.exists(timeout=1):   # arquivo já existe: substituir
             self._responder(conf, ("Sim", "&Sim", "Yes", "&Yes"))
-        t0 = time.time()
+        t0 = clique = time.time()
         while time.time() - t0 < 30:
             try:
                 if not dlg.is_visible():
                     break
+                if time.time() - clique > 6 and dlg.is_enabled():      # o clique em Abrir/Salvar se perdeu: repete
+                    clique = time.time()
+                    campo.set_edit_text(str(Path(caminho).resolve()))
+                    ok[0].click()
             except Exception:  # noqa: BLE001
                 break
             time.sleep(0.5)
@@ -291,6 +303,8 @@ class Geo5:
         GEO5 (o usuário estava digitando em outra janela), a tecla se perde: fecha o que abriu (Esc) e tenta de novo."""
         from pywinauto.keyboard import send_keys
         for k in range(tentativas):
+            if k and abriu():                          # abriu atrasado, com o computador carregado
+                return True
             try:
                 self._teclas(seq, abriu=abriu if len(seq) > 1 else None)
             except ErroGeo5:
